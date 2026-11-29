@@ -207,6 +207,7 @@ body.adult .kidbtn + .kidbtn{border-top:1px solid var(--line)}
 body.adult .kidbtn .dot{width:8px;height:8px;border-radius:50%;background:var(--kid);flex:none}
 body.adult .kidbtn .cnt{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--solid);color:var(--on-solid);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
 body.adult .kidbtn .chev{color:var(--soft);font-size:20px;line-height:1}
+.list .row > .chev{color:var(--soft);font-size:20px;line-height:1;margin-left:6px;flex:none}
 body.adult .kidbtn .cnt + .chev{margin-left:0}
 body.adult .kidbtn .n + .chev{margin-left:auto}
 body.adult .k-both{--kid:#9AA1B2}
@@ -341,7 +342,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.43';   // bump on every change so Check for update can see it
+const VERSION = '1.44';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -792,11 +793,11 @@ function pinSheet(mode, done){
       await done(h);
     });
 }
-function itemSheet(kind, id){
+function itemSheet(kind, id, neg){
   const isB = kind==='behaviors', it = id ? main[kind][id] : null, n = it ? (isB ? it.pts : it.cost) : '';
   openSheet(`
     <h3>${id?'Edit':'Add'} ${isB?'a way to earn or lose points':'a prize'}</h3>
-    ${isB ? `<div class="seg"><label><input type="radio" name="dir" value="1" ${!it||it.pts>=0?'checked':''}><span>Earns points</span></label><label><input type="radio" name="dir" value="-1" ${it&&it.pts<0?'checked':''}><span>Loses points</span></label></div>`:''}
+    ${isB ? `<div class="seg"><label><input type="radio" name="dir" value="1" ${it ? (it.pts>=0?'checked':'') : (neg?'':'checked')}><span>Earns points</span></label><label><input type="radio" name="dir" value="-1" ${it ? (it.pts<0?'checked':'') : (neg?'checked':'')}><span>Loses points</span></label></div>`:''}
     <div class="two">
       <label class="field"><span>Emoji</span><input name="emoji" value="${esc(it?it.emoji:(isB?'⭐':'🎁'))}" maxlength="8" style="text-align:center"></label>
       <label class="field"><span>${isB?'What they did':'Prize'}</span><input name="label" value="${esc(it?it.label:'')}" maxlength="60" ${id?'':'autofocus'}></label>
@@ -1121,18 +1122,38 @@ function activities(sel){
 
 function parentView(){
   if(ui.setup){
-    const edit = (kind, arr, val) => `<div class="list">${arr.map(x => { const sub = kind==='behaviors' ? actNote(null,x) : '';
-      return `<button class="row" data-act="edit" data-kind="${kind}" data-id="${x.id}"><span class="emo">${esc(x.emoji)}</span><span class="grow"><span class="label">${esc(x.label)}</span>${sub?`<div class="sub">${esc(sub)}</div>`:''}</span><span class="pts ${kind==='behaviors'?cls(x.pts):''}">${val(x)}</span></button>`; }).join('')}
-      <button class="row" data-act="add" data-kind="${kind}"><span class="emo">＋</span><span class="grow label">Add ${kind==='behaviors'?'one':'a prize'}</span></button></div>`;
+    /* Set up is a short menu of sections; each opens its own list, like phone settings */
+    const B = sorted(main.behaviors), earn = byPts(B.filter(x => x.pts>=0)), lose = byPts(B.filter(x => x.pts<0)), prizes = sorted(main.rewards).sort((a,b) => a.cost-b.cost);
+    const gt = earn.filter(x => x.gameMin>0), st = earn.filter(x => x.streakDays && x.streakBonus);
+    const row = (act, id, label, sub, right) => `<button class="row" data-act="${act}" data-id="${id}"><span class="grow"><span class="label">${label}</span>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${right!=null ? `<span class="pts">${right}</span>` : ''}<span class="chev">›</span></button>`;
+    const item = (kind, x, right) => { const sub = kind==='behaviors' ? actNote(null,x) : ''; return `<button class="row" data-act="edit" data-kind="${kind}" data-id="${x.id}"><span class="emo">${esc(x.emoji)}</span><span class="grow"><span class="label">${esc(x.label)}</span>${sub?`<div class="sub">${esc(sub)}</div>`:''}</span><span class="pts">${right}</span></button>`; };
+    const add = (kind, label, neg) => `<button class="row" data-act="add" data-kind="${kind}"${neg ? ' data-neg="1"' : ''}><span class="emo">＋</span><span class="grow label">${label}</span></button>`;
+    const n = (k, one, many) => `${k} ${k===1 ? one : many}`;
+    const sec = ui.setup;
+    const head = title => `${banner()}<div class="top"><button class="btn ghost small" data-act="setup" data-id="1">‹ Set up</button><button class="btn small" data-act="setup" data-id="">Done</button></div><h1>${title}</h1>`;
+    if(sec==='earn') return `${head('Ways to earn')}<p class="soft">Both kids share this list. Tap one to change its points, streak bonus or game time.</p>
+      <div class="list">${earn.map(x => item('behaviors', x, `<span class="plus">${signed(x.pts)}</span>`)).join('')}${add('behaviors', 'Add a way to earn')}</div>`;
+    if(sec==='lose') return `${head('Ways to lose points')}<p class="soft">Both kids share this list. Tap one to change it.</p>
+      <div class="list">${lose.map(x => item('behaviors', x, `<span class="minus">${signed(x.pts)}</span>`)).join('')}${add('behaviors', 'Add a way to lose points', true)}</div>`;
+    if(sec==='prizes') return `${head('Prizes')}<p class="soft">What kids can spend points on. Cash-outs are separate; set the rate under Set up.</p>
+      <div class="list">${prizes.map(x => item('rewards', x, x.cost+' pts')).join('')}${add('rewards', 'Add a prize')}</div>`;
+    if(sec==='gtime') return `${head('Game time')}<p class="soft">Which ways to earn also give game time, and how many minutes. Tap one to change it. To give or take away minutes directly, use Award or deduct game time on a kid’s Points tab.</p>
+      <div class="list">${earn.map(x => `<button class="row" data-act="edit" data-kind="behaviors" data-id="${x.id}"><span class="emo">${esc(x.emoji)}</span><span class="grow label">${esc(x.label)}</span><span class="pts${x.gameMin>0 ? ' plus' : ' zero'}">${x.gameMin>0 ? x.gameMin+' min' : 'Off'}</span></button>`).join('')}</div>`;
+    if(sec==='tests') return `${head('Test a game')}<p class="soft">Test mode has no timer and doesn’t save scores.</p>
+      <div class="list">${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">${g.blurb} Par ${g.par.toLocaleString()}.</div></span><button class="btn ghost small" data-act="play" data-id="${g.id}">Test</button></div>`).join('')}</div>`;
     return `${banner()}<div class="top"><h1>Set up</h1><button class="btn small" data-act="setup" data-id="">Done</button></div>
-      <h2>Ways to earn and lose points</h2><p class="soft">Tap one to change it, or to add a streak bonus or game time. Both kids share this list.</p>${edit('behaviors', byPts(sorted(main.behaviors)).sort((a,b)=>(b.pts>0)-(a.pts>0)), x=>signed(x.pts))}
-      <h2>Prizes</h2>${edit('rewards', sorted(main.rewards).sort((a,b)=>a.cost-b.cost), x=>x.cost)}
-      <h2>Cash out</h2><div class="list"><button class="row" data-act="cashrate"><span class="grow"><span class="label">Cash-out rate</span><div class="sub">Kids can trade points for dollars. Tap to change.</div></span><span class="pts">${cashRate()} pts = $1</span></button></div>
-      <h2>Test a game</h2><p class="soft">Test mode has no timer and doesn\u2019t save scores.</p>
-      <div class="list">${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">${g.blurb}</div></span><button class="btn ghost small" data-act="play" data-id="${g.id}">Test</button></div>`).join('')}</div>
+      <h2>Points</h2><div class="list">
+        ${row('setup', 'earn', 'Ways to earn', `${n(earn.length,'activity','activities')}${st.length ? `, ${st.length} with streak bonuses` : ''}`)}
+        ${row('setup', 'lose', 'Ways to lose points', n(lose.length,'item','items'))}</div>
+      <h2>Rewards</h2><div class="list">
+        ${row('setup', 'prizes', 'Prizes', prizes.length ? `${n(prizes.length,'prize','prizes')}, ${prizes[0].cost} to ${prizes[prizes.length-1].cost} points` : 'None yet')}
+        <button class="row" data-act="cashrate"><span class="grow"><span class="label">Cash-out rate</span><div class="sub">Kids can trade points for dollars</div></span><span class="pts">${cashRate()} pts = $1</span></button></div>
+      <h2>Games</h2><div class="list">
+        ${row('setup', 'gtime', 'Game time', gt.length ? `${n(gt.length,'activity gives','activities give')} game time` : 'No activities give game time yet')}
+        ${row('setup', 'tests', 'Test a game', `${GAMES.length} games, no timer, scores not saved`)}</div>
       <h2>This device</h2><div class="list">
-        <button class="row" data-act="newpin"><span class="emo">🔑</span><span class="grow label">Change the parent PIN</span></button>
-        <button class="row" data-act="switch"><span class="emo">🔁</span><span class="grow"><span class="label">Use this device as someone else</span><div class="sub">Signed in as ${PARENTS[role()].name}</div></span></button></div>`;
+        <button class="row" data-act="newpin"><span class="grow label">Change the parent PIN</span><span class="chev">›</span></button>
+        <button class="row" data-act="switch"><span class="grow"><span class="label">Use this device as someone else</span><div class="sub">Signed in as ${PARENTS[role()].name}</div></span><span class="chev">›</span></button></div>`;
   }
   const top = `${banner()}<div class="top"><span class="soft">Signed in as ${PARENTS[role()].name}</span><button class="btn ghost small" data-act="setup" data-id="1">Set up</button></div>`;
   if(!ui.kid){   // home: pick a kid; no balances on this screen
@@ -1201,7 +1222,7 @@ document.addEventListener('click', e => {
   else if(act==='role'){ if(KIDS[id]){ ls.set('ep_role', id); render(); checkNews(id); } else becomeParent(id); }
   else if(act==='tab'){ ui[key] = id; render(); }
   else if(act==='kid'){ ui.kid = id || null; if(!id) ui.ptab = 'give'; $('#toast').className = ''; render(); window.scrollTo(0,0); }
-  else if(act==='setup'){ ui.setup = !!id && isParent(r); render(); window.scrollTo(0,0); }
+  else if(act==='setup'){ ui.setup = !id || !isParent(r) ? false : id==='1' ? true : id; render(); window.scrollTo(0,0); }
   else if(act==='games'){ ui.games = !!id && isParent(r); render(); window.scrollTo(0,0); }
   else if(act==='viewas'){ ui.viewAs = id && isParent(r) ? id : null; ui.ktab = 'prizes'; $('#toast').className = ''; render(); window.scrollTo(0,0); }
   else if(ui.viewAs && isParent(r)){   // previewing a kid's screen: tabs and games work, nothing gets saved
@@ -1238,7 +1259,7 @@ document.addEventListener('click', e => {
     else if(act==='pdecline') answerPetition(id, false);
     else if(act==='decline') answer(id, false);
     else if(act==='edit') itemSheet(kind, id);
-    else if(act==='add') itemSheet(kind);
+    else if(act==='add') itemSheet(kind, null, b.dataset.neg==='1');
     else if(act==='cashrate') cashRateSheet();
     else if(act==='newpin') pinSheet('create', async h => { await store.apply({set:{pinHash:h}}); ls.set('ep_pin', h); toast('PIN changed. Mom and Dad both need the new one.'); });
   }
