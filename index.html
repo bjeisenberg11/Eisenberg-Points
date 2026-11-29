@@ -211,7 +211,17 @@ body.adult .kidbtn .chev{color:var(--soft);font-size:20px;line-height:1}
 body.adult .kidbtn .cnt + .chev{margin-left:0}
 body.adult .kidbtn .n + .chev{margin-left:auto}
 body.adult .k-both{--kid:#9AA1B2}
-body.adult .hint{font-size:14px;margin:-4px 0 0}
+body.adult .hint{font-size:14px;margin:-2px 0 10px}
+/* breathing room between lists, tables and the text around them */
+.list + p,.list + .soft,.stats + p,.wkchart + p,.tiles + p{margin-top:10px}
+.list + .list,.list + .btn,.tiles + .btn{margin-top:12px}
+p.soft + .list,p.soft + .stats,p.soft + .tiles,p.soft + .modeseg,.tabs + .list{margin-top:10px}
+.sub3 + .list{margin-top:0}
+body.adult .list + .hint,body.adult .list + p.soft{margin-top:10px}
+body.adult h1 + .kidpick,body.adult h1 + .list,body.adult h1 + p{margin-top:12px}
+body.adult .ticket + .ask,body.adult .ask + .ask{margin-top:12px}
+body.adult .tabs + p,body.adult .tabs + .gap + .list{margin-top:12px}
+body.adult .tabs{margin-top:14px}
 body.adult .stats div{border-radius:12px;box-shadow:0 0 0 1px var(--line)}
 body.adult .stats b{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
 body.adult #sheet{background:rgba(27,34,51,.45)}
@@ -359,7 +369,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.45';   // bump on every change so Check for update can see it
+const VERSION = '1.46';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
