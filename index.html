@@ -266,6 +266,23 @@ body.adult .ticket .who,body.adult .ticket .unit{font-size:13.5px}
 body.adult .stats b{font-size:21px}
 body.adult .stats span{font-size:12.5px}
 body.adult .foot.ver{font-size:13px}
+body.adult #app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body.adult #toast{bottom:calc(72px + env(safe-area-inset-bottom));z-index:9}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(4px + env(safe-area-inset-bottom))}
+.tabbar button{flex:1;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 2px;color:var(--soft);font-size:11px;font-weight:600;position:relative;background:none}
+.tabbar button[aria-current=page]{color:var(--ink)}
+.tabbar svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button[aria-current=page] svg{stroke-width:2.1}
+.tabbar .badge{position:absolute;top:-1px;left:calc(50% + 5px);min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;line-height:17px;font-weight:700}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sechead .link{font-size:15px;font-weight:600;padding:6px 2px}
+.sechead .link,.navrow .link{text-decoration:none;color:var(--ink)}
+body.adult .sechead h2{margin-bottom:8px}
+.navrow{display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px;min-height:36px}
+.navrow .link{font-size:16px;font-weight:600;padding:6px 0}
+.sub3{font-size:13px;font-weight:600;color:var(--soft);margin:16px 0 6px}
+.addrow .label{color:var(--plus)}
+.gap{height:6px}
 body.adult .btn,body.adult .tabs,body.adult .tabs button,body.adult .modeseg,body.adult .modeseg button,
 body.adult .seg,body.adult .seg span,body.adult .badge,body.adult .kidbtn .cnt,body.adult #toast,body.adult #toast button,
 body.adult .xbtn,body.adult .kidpick,body.adult .tiles,body.adult .ticket,body.adult .ask,body.adult .list,
@@ -342,7 +359,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.44';   // bump on every change so Check for update can see it
+const VERSION = '1.45';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -423,7 +440,7 @@ function localStore(){
 /* ---------- state ---------- */
 let store, main = null, loaded = false, loadError = '';
 const logs = {emmie:[], dawson:[]}, gamesLog = {emmie:[], dawson:[]};
-const ui = {srange:'week', mode:'up', kid:null, ptab:'give', ktab:'prizes', setup:false, games:false, viewAs:null};
+const ui = {pt:'kids', hk:null, sk:null, editActs:false, editPrizes:false, srange:'week', mode:'up', kid:null, ptab:'give', ktab:'prizes', setup:false, games:false, viewAs:null};
 const lastBal = {};
 const ls = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} } };
 const role = () => ls.get('ep_role');
@@ -1120,67 +1137,93 @@ function activities(sel){
     ${arr.length ? '' : `<p class="soft">No ways to ${up?'earn':'lose'} points yet. Add them under Set up.</p>`}`;
 }
 
+/* ---------- parent side: bottom tab bar (Kids, History, Stats, Settings), lists edited in place ---------- */
+const ICON = {
+  kids:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.3c2.3-.3 4.3 1.1 4.9 4.2"/></svg>',
+  history:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4.5l3 2"/></svg>',
+  stats:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-7"/></svg>',
+  settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>'
+};
+function tabBar(){
+  const waiting = Object.keys(main.requests||{}).length + Object.keys(main.petitions||{}).length + prizeDue().length;
+  const t = (id, label) => `<button data-act="nav" data-id="${id}" aria-current="${ui.pt===id ? 'page' : 'false'}">${ICON[id]}<span>${label}</span>${id==='kids' && waiting ? `<b class="badge" aria-label="${waiting} waiting">${waiting}</b>` : ''}</button>`;
+  return `<nav class="tabbar" aria-label="Sections">${t('kids','Kids')}${t('history','History')}${t('stats','Stats')}${t('settings','Settings')}</nav>`;
+}
+const secHead = (title, editKey, extra) => `<div class="sechead"><h2>${title}</h2>${editKey ? `<button class="link" data-act="edittoggle" data-id="${editKey}">${ui[editKey] ? 'Done' : 'Edit'}</button>` : ''}${extra||''}</div>`;
+function editRow(kind, x, right){ const sub = kind==='behaviors' ? actNote(null,x) : ''; return `<button class="row" data-act="edit" data-kind="${kind}" data-id="${x.id}"><span class="grow"><span class="label">${esc(x.label)}</span>${sub?`<div class="sub">${esc(sub)}</div>`:''}</span><span class="pts">${right}</span><span class="chev">›</span></button>`; }
+const addRow = (kind, label, neg) => `<button class="row addrow" data-act="add" data-kind="${kind}"${neg ? ' data-neg="1"' : ''}><span class="grow label">＋ ${label}</span></button>`;
+function editActivities(){
+  const B = sorted(main.behaviors), earn = byPts(B.filter(x => x.pts>=0)), lose = byPts(B.filter(x => x.pts<0));
+  return `<p class="soft hint">Tap one to change its points, streak bonus or game time, or to delete it. Both kids share these.</p>
+    <h3 class="sub3">Ways to earn</h3><div class="list">${earn.map(x => editRow('behaviors', x, `<span class="plus">${signed(x.pts)}</span>`)).join('')}${addRow('behaviors','Add a way to earn')}</div>
+    <h3 class="sub3">Ways to lose points</h3><div class="list">${lose.map(x => editRow('behaviors', x, `<span class="minus">${signed(x.pts)}</span>`)).join('')}${addRow('behaviors','Add a way to lose points',true)}</div>`;
+}
+function prizeList(kid){
+  const prizes = sorted(main.rewards).sort((a,b) => a.cost-b.cost);
+  if(ui.editPrizes) return `<p class="soft hint">Tap one to change or delete it. Cash-outs are separate; the rate is in Settings.</p><div class="list">${prizes.map(x => editRow('rewards', x, x.cost+' pts')).join('')}${addRow('rewards','Add a prize')}</div>`;
+  const have = kid ? available(kid) : 0;
+  return prizes.length ? `<div class="list">${prizes.map(x => `<div class="row"><span class="grow"><span class="label">${esc(x.label)}</span>${kid ? `<div class="sub">${have>=x.cost ? 'Enough points' : `${x.cost-have} more ${x.cost-have===1?'point':'points'} needed`}</div>` : ''}</span><span class="pts">${x.cost} pts</span></div>`).join('')}</div>` : '<div class="list"><div class="empty">No prizes yet. Tap Edit to add one.</div></div>';
+}
+const prizeAsks = () => prizeDue().map(d => `<div class="ask"><div class="label">${monthName(d.mk)} game champion: ${d.tie ? 'tie, ' + d.winners.map(k => KIDS[k].name).join(' and ') : KIDS[d.winners[0]].name}</div>
+  <div>${d.totals.map(t => `${KIDS[t.kid].name} ${t.total}`).join(', ')}. ${d.tie ? `Award ${PRIZE_PTS/d.winners.length} points each.` : `Award ${PRIZE_PTS} points.`}</div>
+  <div class="acts"><button class="btn" data-act="prize" data-id="${d.mk}">Award prize</button></div></div>`).join('');
+function settingsView(){
+  const B = sorted(main.behaviors), earn = byPts(B.filter(x => x.pts>=0)), gt = earn.filter(x => x.gameMin>0);
+  const back = title => `<div class="navrow"><button class="link back" data-act="setup" data-id="">‹ Settings</button></div><h1>${title}</h1>`;
+  if(ui.setup==='gtime') return `${back('Game time')}<p class="soft">Which ways to earn also give game time, and how many minutes. Tap one to change it. To give or take away minutes directly, use Award or deduct game time on a kid’s page.</p>
+    <div class="list">${earn.map(x => `<button class="row" data-act="edit" data-kind="behaviors" data-id="${x.id}"><span class="grow label">${esc(x.label)}</span><span class="pts${x.gameMin>0 ? ' plus' : ' zero'}">${x.gameMin>0 ? x.gameMin+' min' : 'Off'}</span><span class="chev">›</span></button>`).join('')}</div>`;
+  if(ui.setup==='tests') return `${back('Test a game')}<p class="soft">Test mode has no timer and doesn’t save scores.</p>
+    <div class="list">${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">${g.blurb} Par ${g.par.toLocaleString()}.</div></span><button class="btn ghost small" data-act="play" data-id="${g.id}">Test</button></div>`).join('')}</div>`;
+  const row = (attrs, label, sub, right, chev=true) => `<button class="row" ${attrs}><span class="grow"><span class="label">${label}</span>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${right!=null ? `<span class="pts">${right}</span>` : ''}${chev ? '<span class="chev">›</span>' : ''}</button>`;
+  return `<h1>Settings</h1>
+    <h2>Rewards</h2><div class="list">${row('data-act="cashrate"', 'Cash-out rate', 'Kids can trade points for dollars', `${cashRate()} pts = $1`)}</div>
+    <p class="soft hint">Activities and prizes are edited where you use them: tap Edit next to Quick award or Prizes on the Kids tab.</p>
+    <h2>Games</h2><div class="list">
+      ${row('data-act="setup" data-id="gtime"', 'Game time', gt.length ? `${gt.length} ${gt.length===1 ? 'activity gives' : 'activities give'} game time` : 'No activities give game time yet')}
+      ${row('data-act="setup" data-id="tests"', 'Test a game', `${GAMES.length} games, no timer, scores not saved`)}</div>
+    <h2>Account</h2><div class="list">
+      ${row('data-act="switch"', 'Use this device as someone else', `Signed in as ${PARENTS[role()].name}`)}
+      ${row('data-act="newpin"', 'Change the parent PIN', '')}</div>
+    <h2>About</h2><div class="list">
+      <div class="row"><span class="grow label">Version</span><span class="pts">${VERSION}</span></div>
+      ${row('data-act="update"', 'Check for update', '', null)}</div>`;
+}
 function parentView(){
-  if(ui.setup){
-    /* Set up is a short menu of sections; each opens its own list, like phone settings */
-    const B = sorted(main.behaviors), earn = byPts(B.filter(x => x.pts>=0)), lose = byPts(B.filter(x => x.pts<0)), prizes = sorted(main.rewards).sort((a,b) => a.cost-b.cost);
-    const gt = earn.filter(x => x.gameMin>0), st = earn.filter(x => x.streakDays && x.streakBonus);
-    const row = (act, id, label, sub, right) => `<button class="row" data-act="${act}" data-id="${id}"><span class="grow"><span class="label">${label}</span>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${right!=null ? `<span class="pts">${right}</span>` : ''}<span class="chev">›</span></button>`;
-    const item = (kind, x, right) => { const sub = kind==='behaviors' ? actNote(null,x) : ''; return `<button class="row" data-act="edit" data-kind="${kind}" data-id="${x.id}"><span class="emo">${esc(x.emoji)}</span><span class="grow"><span class="label">${esc(x.label)}</span>${sub?`<div class="sub">${esc(sub)}</div>`:''}</span><span class="pts">${right}</span></button>`; };
-    const add = (kind, label, neg) => `<button class="row" data-act="add" data-kind="${kind}"${neg ? ' data-neg="1"' : ''}><span class="emo">＋</span><span class="grow label">${label}</span></button>`;
-    const n = (k, one, many) => `${k} ${k===1 ? one : many}`;
-    const sec = ui.setup;
-    const head = title => `${banner()}<div class="top"><button class="btn ghost small" data-act="setup" data-id="1">‹ Set up</button><button class="btn small" data-act="setup" data-id="">Done</button></div><h1>${title}</h1>`;
-    if(sec==='earn') return `${head('Ways to earn')}<p class="soft">Both kids share this list. Tap one to change its points, streak bonus or game time.</p>
-      <div class="list">${earn.map(x => item('behaviors', x, `<span class="plus">${signed(x.pts)}</span>`)).join('')}${add('behaviors', 'Add a way to earn')}</div>`;
-    if(sec==='lose') return `${head('Ways to lose points')}<p class="soft">Both kids share this list. Tap one to change it.</p>
-      <div class="list">${lose.map(x => item('behaviors', x, `<span class="minus">${signed(x.pts)}</span>`)).join('')}${add('behaviors', 'Add a way to lose points', true)}</div>`;
-    if(sec==='prizes') return `${head('Prizes')}<p class="soft">What kids can spend points on. Cash-outs are separate; set the rate under Set up.</p>
-      <div class="list">${prizes.map(x => item('rewards', x, x.cost+' pts')).join('')}${add('rewards', 'Add a prize')}</div>`;
-    if(sec==='gtime') return `${head('Game time')}<p class="soft">Which ways to earn also give game time, and how many minutes. Tap one to change it. To give or take away minutes directly, use Award or deduct game time on a kid’s Points tab.</p>
-      <div class="list">${earn.map(x => `<button class="row" data-act="edit" data-kind="behaviors" data-id="${x.id}"><span class="emo">${esc(x.emoji)}</span><span class="grow label">${esc(x.label)}</span><span class="pts${x.gameMin>0 ? ' plus' : ' zero'}">${x.gameMin>0 ? x.gameMin+' min' : 'Off'}</span></button>`).join('')}</div>`;
-    if(sec==='tests') return `${head('Test a game')}<p class="soft">Test mode has no timer and doesn’t save scores.</p>
-      <div class="list">${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">${g.blurb} Par ${g.par.toLocaleString()}.</div></span><button class="btn ghost small" data-act="play" data-id="${g.id}">Test</button></div>`).join('')}</div>`;
-    return `${banner()}<div class="top"><h1>Set up</h1><button class="btn small" data-act="setup" data-id="">Done</button></div>
-      <h2>Points</h2><div class="list">
-        ${row('setup', 'earn', 'Ways to earn', `${n(earn.length,'activity','activities')}${st.length ? `, ${st.length} with streak bonuses` : ''}`)}
-        ${row('setup', 'lose', 'Ways to lose points', n(lose.length,'item','items'))}</div>
-      <h2>Rewards</h2><div class="list">
-        ${row('setup', 'prizes', 'Prizes', prizes.length ? `${n(prizes.length,'prize','prizes')}, ${prizes[0].cost} to ${prizes[prizes.length-1].cost} points` : 'None yet')}
-        <button class="row" data-act="cashrate"><span class="grow"><span class="label">Cash-out rate</span><div class="sub">Kids can trade points for dollars</div></span><span class="pts">${cashRate()} pts = $1</span></button></div>
-      <h2>Games</h2><div class="list">
-        ${row('setup', 'gtime', 'Game time', gt.length ? `${n(gt.length,'activity gives','activities give')} game time` : 'No activities give game time yet')}
-        ${row('setup', 'tests', 'Test a game', `${GAMES.length} games, no timer, scores not saved`)}</div>
-      <h2>This device</h2><div class="list">
-        <button class="row" data-act="newpin"><span class="grow label">Change the parent PIN</span><span class="chev">›</span></button>
-        <button class="row" data-act="switch"><span class="grow"><span class="label">Use this device as someone else</span><div class="sub">Signed in as ${PARENTS[role()].name}</div></span><span class="chev">›</span></button></div>`;
-  }
-  const top = `${banner()}<div class="top"><span class="soft">Signed in as ${PARENTS[role()].name}</span><button class="btn ghost small" data-act="setup" data-id="1">Set up</button></div>`;
-  if(!ui.kid){   // home: pick a kid; no balances on this screen
-    const btn = k => { const n = waitingFor(k); return `<button class="kidbtn k-${k}" data-act="kid" data-id="${k}"><span class="dot"></span><span class="n">${KIDS[k].name}</span>${n?`<span class="cnt" aria-label="${n} waiting">${n}</span>`:''}<span class="chev">›</span></button>`; };
-    return `${top}<h1>Points</h1><h2 class="first">Accounts</h2><div class="kidpick">${Object.keys(KIDS).map(btn).join('')}
-        <button class="kidbtn k-both" data-act="kid" data-id="both"><span class="dot"></span><span class="n">Both kids</span>${prizeDue().length ? '<span class="cnt" aria-label="Monthly game prize ready">🏆</span>' : ''}<span class="chev">›</span></button></div>
-      <h2>Quick award</h2><p class="soft hint">Pick an item, then choose who receives it.</p>${activities(null)}
-`;
-  }
-  const sel = ui.kid, both = sel==='both', who = both ? 'both kids' : KIDS[sel].name;
-  if(both && ui.ptab==='history') ui.ptab = 'give';
+  if(!['kids','history','stats','settings'].includes(ui.pt)) ui.pt = 'kids';
   let body = '';
-  if(ui.ptab==='give') body = activities(sel) + `<h2>Game time</h2><button class="btn wide ghost" data-act="gtime">Award or deduct game time</button>`;
-  else if(ui.ptab==='history') body = `<h2>${who}’s history</h2>${historyList(sel,true)}`;
-  else body = both ? bothStats() : statsView(sel);
-  const back = `<div class="top"><button class="btn ghost small" data-act="kid" data-id="">‹ All kids</button>${both ? `<span class="soft">Signed in as ${PARENTS[role()].name}</span>` : `<button class="btn ghost small" data-act="viewas" data-id="${sel}">View as ${KIDS[sel].name}</button>`}</div>`;
-  if(both) return `${banner()}${back}<div class="bothhead"><h1>Both kids</h1><p class="soft">${ui.ptab==='give' ? 'Points you give or take away here go to Emmie and Dawson.' : 'Game time and game scores side by side.'}</p></div>
-    ${prizeDue().map(d => `<div class="ask"><div class="label">${monthName(d.mk)} game champion: ${d.tie ? 'tie, ' + d.winners.map(k => KIDS[k].name).join(' and ') : KIDS[d.winners[0]].name}</div>
-      <div>${d.totals.map(t => `${KIDS[t.kid].name} ${t.total}`).join(', ')}. ${d.tie ? `Award ${PRIZE_PTS/d.winners.length} points each.` : `Award ${PRIZE_PTS} points.`}</div>
-      <div class="acts"><button class="btn" data-act="prize" data-id="${d.mk}">Award prize</button></div></div>`).join('')}
-    ${tabs('ptab', [['give','Points'],['week','Games & stats']])}<div>${body}</div>`;
-  return `${banner()}${back}${ticket(sel, {notes:[`Game time: ${gameSecs(sel) ? fmtGame(gameSecs(sel)) : 'none'}`]})}
-    ${petitionsFor(sel).map(q => `<div class="ask"><div class="label">${who} asks for ${signed(q.pts)}: ${esc(q.label)}</div><div>Asked ${when(q.ts).toLowerCase()}. Points count only if you approve.</div>
-      <div class="acts"><button class="btn ghost" data-act="pdecline" data-id="${q.id}">Decline</button><button class="btn" data-act="papprove" data-id="${q.id}">Approve</button></div></div>`).join('')}
-    ${pendingFor(sel).map(q => `<div class="ask"><div class="label">${who} wants: ${esc(q.label)}</div><div>${q.cost} points, asked ${when(q.ts).toLowerCase()}. ${who} has ${bal(sel)}.</div>
-      <div class="acts"><button class="btn ghost" data-act="decline" data-id="${q.id}">Decline</button><button class="btn" data-act="approve" data-id="${q.id}">Approve</button></div></div>`).join('')}
-    ${tabs('ptab', [['give','Points'],['history','History'],['week','Stats']])}<div>${body}</div>`;
+  if(ui.pt==='settings') body = settingsView();
+  else if(ui.pt==='history'){
+    if(!KIDS[ui.hk]) ui.hk = Object.keys(KIDS)[0];
+    body = `<h1>History</h1>${tabs('hk', Object.keys(KIDS).map(k => [k, KIDS[k].name]))}<div class="gap"></div>${historyList(ui.hk, true)}`;
+  }
+  else if(ui.pt==='stats'){
+    if(!KIDS[ui.sk] && ui.sk!=='both') ui.sk = Object.keys(KIDS)[0];
+    body = `<h1>Stats</h1>${tabs('sk', [...Object.keys(KIDS).map(k => [k, KIDS[k].name]), ['both','Both kids']])}
+      ${ui.sk==='both' ? `<p class="soft">Game time and game scores side by side.</p>${prizeAsks()}${bothStats()}` : statsView(ui.sk)}`;
+  }
+  else if(!ui.kid){   // Kids home: pick a kid; no balances on this screen
+    const btn = k => { const n = waitingFor(k); return `<button class="kidbtn k-${k}" data-act="kid" data-id="${k}"><span class="dot"></span><span class="n">${KIDS[k].name}</span>${n?`<span class="cnt" aria-label="${n} waiting">${n}</span>`:''}<span class="chev">›</span></button>`; };
+    body = `<h1>Kids</h1><div class="kidpick">${Object.keys(KIDS).map(btn).join('')}
+        <button class="kidbtn k-both" data-act="kid" data-id="both"><span class="dot"></span><span class="n">Both kids</span>${prizeDue().length ? '<span class="cnt" aria-label="Monthly game prize ready">🏆</span>' : ''}<span class="chev">›</span></button></div>
+      ${secHead('Quick award', 'editActs')}${ui.editActs ? editActivities() : `<p class="soft hint">Pick an item, then choose who receives it.</p>${activities(null)}`}
+      ${secHead('Prizes', 'editPrizes')}${prizeList(null)}`;
+  }
+  else {
+    const sel = ui.kid, both = sel==='both', who = both ? 'both kids' : KIDS[sel].name;
+    const nav = `<div class="navrow"><button class="link back" data-act="kid" data-id="">‹ Kids</button>${both ? '' : `<button class="link" data-act="viewas" data-id="${sel}">View as ${KIDS[sel].name}</button>`}</div>`;
+    const award = `${secHead(both ? 'Award both kids' : 'Award points', 'editActs')}${ui.editActs ? editActivities() : activities(sel)}
+      <h2>Game time</h2><button class="btn wide ghost" data-act="gtime">Award or deduct game time</button>`;
+    if(both) body = `${nav}<h1>Both kids</h1><p class="soft">Points you give or take away here go to Emmie and Dawson.</p>${prizeAsks()}${award}`;
+    else body = `${nav}${ticket(sel, {notes:[`Game time: ${gameSecs(sel) ? fmtGame(gameSecs(sel)) : 'none'}`]})}
+      ${petitionsFor(sel).map(q => `<div class="ask"><div class="label">${who} asks for ${signed(q.pts)}: ${esc(q.label)}</div><div>Asked ${when(q.ts).toLowerCase()}. Points count only if you approve.</div>
+        <div class="acts"><button class="btn ghost" data-act="pdecline" data-id="${q.id}">Decline</button><button class="btn" data-act="papprove" data-id="${q.id}">Approve</button></div></div>`).join('')}
+      ${pendingFor(sel).map(q => `<div class="ask"><div class="label">${who} wants: ${esc(q.label)}</div><div>${q.cost} points, asked ${when(q.ts).toLowerCase()}. ${who} has ${bal(sel)}.</div>
+        <div class="acts"><button class="btn ghost" data-act="decline" data-id="${q.id}">Decline</button><button class="btn" data-act="approve" data-id="${q.id}">Approve</button></div></div>`).join('')}
+      ${award}
+      ${secHead('Prizes', 'editPrizes')}${prizeList(sel)}
+      <p class="soft hint">See ${KIDS[sel].name}’s history and stats in the tabs below.</p>`;
+  }
+  return `${banner()}${body}${tabBar()}`;
 }
 
 function render(){
@@ -1195,7 +1238,7 @@ function render(){
   document.body.classList.toggle('adult', adult);
   const dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
   document.querySelector('meta[name=theme-color]').content = dark ? (adult ? '#0F1117' : '#141129') : (adult ? '#F3F4F7' : '#EEEAFB');
-  $('#app').innerHTML = html + `<div class="foot ver"><span class="soft">Version ${VERSION}</span><button class="link" data-act="update">Check for update</button></div>`;
+  $('#app').innerHTML = html + (adult ? '' : `<div class="foot ver"><span class="soft">Version ${VERSION}</span><button class="link" data-act="update">Check for update</button></div>`);
   for(const k in KIDS) lastBal[k] = bal(k);
   const waiting = isParent(r) && main ? Object.keys(main.requests||{}).length + Object.keys(main.petitions||{}).length : 0;
   document.title = (waiting ? `(${waiting}) ` : '') + 'Eisenberg Points';
@@ -1221,8 +1264,10 @@ document.addEventListener('click', e => {
   if(act==='update') checkUpdate();
   else if(act==='role'){ if(KIDS[id]){ ls.set('ep_role', id); render(); checkNews(id); } else becomeParent(id); }
   else if(act==='tab'){ ui[key] = id; render(); }
-  else if(act==='kid'){ ui.kid = id || null; if(!id) ui.ptab = 'give'; $('#toast').className = ''; render(); window.scrollTo(0,0); }
-  else if(act==='setup'){ ui.setup = !id || !isParent(r) ? false : id==='1' ? true : id; render(); window.scrollTo(0,0); }
+  else if(act==='kid'){ ui.kid = id || null; ui.pt = 'kids'; $('#toast').className = ''; render(); window.scrollTo(0,0); }
+  else if(act==='nav'){ if(ui.pt===id){ if(id==='kids') ui.kid = null; if(id==='settings') ui.setup = false; } ui.pt = id; ui.editActs = ui.editPrizes = false; render(); window.scrollTo(0,0); }
+  else if(act==='edittoggle'){ ui[id] = !ui[id]; render(); }
+  else if(act==='setup'){ ui.setup = id && isParent(r) ? id : false; ui.pt = 'settings'; render(); window.scrollTo(0,0); }
   else if(act==='games'){ ui.games = !!id && isParent(r); render(); window.scrollTo(0,0); }
   else if(act==='viewas'){ ui.viewAs = id && isParent(r) ? id : null; ui.ktab = 'prizes'; $('#toast').className = ''; render(); window.scrollTo(0,0); }
   else if(ui.viewAs && isParent(r)){   // previewing a kid's screen: tabs and games work, nothing gets saved
