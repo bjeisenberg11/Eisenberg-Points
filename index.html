@@ -369,7 +369,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.46';   // bump on every change so Check for update can see it
+const VERSION = '1.47';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -904,7 +904,7 @@ function ticket(kid, opts={}){
   const b = bal(kid), bump = lastBal[kid]!==undefined && lastBal[kid]!==b, asks = opts.button ? waitingFor(kid) : 0;
   const inner = `<div class="main"><div class="who">${esc(opts.title || KIDS[kid].name)}</div>
     <div><span class="num${bump?' bump':''}">${b}</span><span class="unit">${Math.abs(b)===1?'point':'points'}</span></div>
-    ${(opts.notes||[]).map(n => `<div class="note">${esc(n)}</div>`).join('')}${opts.pct!=null?`<div class="tbar"><i style="width:${opts.pct}%"></i></div>`:''}${asks?`<span class="badge">${asks} waiting</span>`:''}</div><div class="stub" aria-hidden="true">${KIDS[kid].emoji}</div>`;
+    ${[...(opts.notes||[]), `Cash-out value: $${cashMax(kid)} (${cashRate()} pts = $1)`].map(n => `<div class="note">${esc(n)}</div>`).join('')}${opts.pct!=null?`<div class="tbar"><i style="width:${opts.pct}%"></i></div>`:''}${asks?`<span class="badge">${asks} waiting</span>`:''}</div><div class="stub" aria-hidden="true">${KIDS[kid].emoji}</div>`;
   return opts.button
     ? `<button class="ticket k-${kid}" data-act="kid" data-id="${kid}" aria-pressed="${ui.kid===kid || ui.kid==='both'}">${inner}</button>`
     : `<div class="ticket k-${kid}">${inner}</div>`;
