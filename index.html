@@ -141,6 +141,9 @@ button.row:active{background:var(--press)}
 .legend i{width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
 .legend i:first-child{margin-left:0}
 .tabs + .stats,.tabs + p + .stats{margin-top:10px}
+.goalcard{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:10px}
+body.adult .goalcard{border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+.goalcard .bar{margin-top:8px}
 .stbl b.hi{color:var(--plus)}
 .half{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #pop{position:fixed;inset:0;background:rgba(35,28,79,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;overflow:hidden}
@@ -369,7 +372,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.47';   // bump on every change so Check for update can see it
+const VERSION = '1.48';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -672,6 +675,36 @@ function cashSheet(kid){
   const calc = () => { const raw = +f.d.value, n = raw > 0 ? Math.ceil(raw) : 0; f.querySelector('.cashcalc').textContent = n && n!==raw ? `Rounds up to $${n}. That\u2019s ${n*cashRate()} points.` : `That\u2019s ${n*cashRate()} points.`; };
   f.d.addEventListener('input', () => { calc(); f.querySelector('.msg').textContent = ''; });
 }
+/* ---------- money goal: a kid names something and a dollar amount; points needed follow the current cash-out rate ---------- */
+const moneyGoal = kid => { const g = main && main.cashGoals && main.cashGoals[kid]; if(!g || !(g.amount > 0)) return null;
+  const need = g.amount*cashRate(), have = Math.max(0, available(kid)); return {...g, need, have, left:Math.max(0, need-have), pct:Math.min(100, Math.round(have/need*100))}; };
+function moneyGoalSheet(kid){
+  const g = main.cashGoals && main.cashGoals[kid];
+  const f = openSheet(`
+    <h3>${g ? 'Change what you’re saving for' : 'Save up for something'}</h3>
+    <label class="field"><span>What are you saving for?</span><input name="label" maxlength="40" placeholder="Like a Lego set" value="${g ? esc(g.label||'') : ''}"></label>
+    <label class="field"><span>How much does it cost?</span><input name="d" type="number" inputmode="decimal" min="1" max="10000" step="any" placeholder="$0" value="${g ? g.amount : ''}" autofocus></label>
+    <p class="cashcalc"></p>
+    <div class="msg"></div>
+    <div class="acts2">${g ? '<button class="btn ghost" name="del" value="1" style="color:var(--minus)">Stop saving</button>' : '<button type="button" class="btn ghost" data-close>Cancel</button>'}<button class="btn gold">Save</button></div>`,
+    (f, sub) => {
+      if(sub && sub.name==='del'){ run(store.apply({set:{['cashGoals.'+kid]:DEL}})); return; }
+      const amt = Math.ceil(+f.d.value), msg = f.querySelector('.msg');
+      if(!(amt > 0)){ msg.textContent = 'Enter how much it costs.'; return false; }
+      run(store.apply({set:{['cashGoals.'+kid]:{amount:amt, label:f.label.value.trim().slice(0,40), ts:Date.now()}}}));
+      toast(`Saving for ${f.label.value.trim() || '$'+amt}. You need ${amt*cashRate()} points.`);
+    });
+  const calc = () => { const raw = +f.d.value, n = raw > 0 ? Math.ceil(raw) : 0, need = n*cashRate(), have = Math.max(0, available(kid));
+    f.querySelector('.cashcalc').textContent = !n ? `${cashRate()} points = $1.` : `${n!==raw ? `Rounds up to $${n}. ` : ''}That’s ${need} points. You have ${have}, ${have>=need ? 'so you have enough!' : `so you need ${need-have} more.`}`; };
+  f.d.addEventListener('input', () => { calc(); f.querySelector('.msg').textContent = ''; }); calc();
+}
+function moneyGoalCard(kid, parent){
+  const g = moneyGoal(kid); if(!g) return '';
+  const what = g.label ? `${esc(g.label)} ($${g.amount})` : `$${g.amount}`;
+  return `<div class="goalcard"><div class="grow"><div class="label">${parent ? 'Saving for ' : ''}${what}</div>
+    <div class="sub">${g.left ? `${g.have} of ${g.need} points, ${g.left} more to go` : `${parent ? KIDS[kid].name+' has' : 'You have'} enough: ${g.need} points`}</div><div class="bar"><i style="width:${g.pct}%"></i></div></div>
+    ${parent ? `<span class="pts">${g.pct}%</span>` : `<button class="btn ghost small" data-act="mgoal">Change</button>`}</div>`;
+}
 function cashRateSheet(){
   openSheet(`
     <h3>Cash-out rate</h3>
@@ -945,6 +978,7 @@ function kidView(kid){
     const cm = cashMax(kid);
     body = `<h2>Cash out</h2><div class="cashcard"><div><b>${cashRate()} points = $1</b><span>${cm ? `You can ask for up to $${cm}.` : `Save ${cashRate() - Math.max(0,available(kid)) % cashRate()} more points to cash out $1.`}</span></div>
       ${cm ? '<button class="btn gold small" data-act="cash">Cash out</button>' : ''}</div>
+      <h2>Saving up</h2>${moneyGoal(kid) ? moneyGoalCard(kid, false) : `<div class="list"><button class="row" data-act="mgoal"><span class="emo">🎯</span><div class="grow"><div class="label">Save up for something</div><div class="sub">Type what it costs and see how many points you need.</div></div><span class="chev">›</span></button></div>`}
       <h2>Prizes</h2>${rewards.length?'<p class="soft">Tap a star to pick the prize you’re saving for.</p>':''}<div class="list">${rewards.length ? rewards.map(r => {
       const can = avail >= r.cost, pct = Math.max(0, Math.min(100, Math.round(avail/r.cost*100))), mine = goalId===r.id;
       return `<div class="row"><span class="emo">${esc(r.emoji)}</span><div class="grow"><div class="label">${esc(r.label)}</div>
@@ -976,6 +1010,7 @@ function kidView(kid){
   const held = bal(kid) - avail, notes = []; let pct = null;
   if(held) notes.push(`${held} set aside for a prize you asked for`);
   if(gameSecs(kid)) notes.push(`🎮 ${fmtGame(gameSecs(kid))} of game time`);
+  { const mg = moneyGoal(kid); if(mg) notes.push(mg.left ? `Saving for ${mg.label || '$'+mg.amount}: ${mg.left} points to go` : `You have enough for ${mg.label || '$'+mg.amount}!`); }
   if(goal){
     if(avail >= goal.cost) notes.push(`You have enough for ${goal.emoji} ${goal.label}!`);
     else { notes.push(`Saving for ${goal.emoji} ${goal.label}: ${Math.max(avail,0)} of ${goal.cost}`); pct = Math.max(0, Math.min(100, Math.round(avail/goal.cost*100))); }
@@ -1177,6 +1212,13 @@ function prizeList(kid){
 const prizeAsks = () => prizeDue().map(d => `<div class="ask"><div class="label">${monthName(d.mk)} game champion: ${d.tie ? 'tie, ' + d.winners.map(k => KIDS[k].name).join(' and ') : KIDS[d.winners[0]].name}</div>
   <div>${d.totals.map(t => `${KIDS[t.kid].name} ${t.total}`).join(', ')}. ${d.tie ? `Award ${PRIZE_PTS/d.winners.length} points each.` : `Award ${PRIZE_PTS} points.`}</div>
   <div class="acts"><button class="btn" data-act="prize" data-id="${d.mk}">Award prize</button></div></div>`).join('');
+function savingFor(kid){
+  const mg = moneyGoalCard(kid, true), gid = main.goals && main.goals[kid], pr = gid && main.rewards && main.rewards[gid];
+  if(!mg && !pr) return '';
+  const have = Math.max(0, available(kid)), pct = pr ? Math.min(100, Math.round(have/pr.cost*100)) : 0;
+  const prize = pr ? `<div class="goalcard"><div class="grow"><div class="label">Saving for prize: ${esc(pr.label)}</div><div class="sub">${have>=pr.cost ? `Has enough: ${pr.cost} points` : `${have} of ${pr.cost} points, ${pr.cost-have} more to go`}</div><div class="bar"><i style="width:${pct}%"></i></div></div><span class="pts">${pct}%</span></div>` : '';
+  return `<h2>${KIDS[kid].name} is saving for</h2>${mg}${prize}`;
+}
 function settingsView(){
   const B = sorted(main.behaviors), earn = byPts(B.filter(x => x.pts>=0)), gt = earn.filter(x => x.gameMin>0);
   const back = title => `<div class="navrow"><button class="link back" data-act="setup" data-id="">‹ Settings</button></div><h1>${title}</h1>`;
@@ -1229,6 +1271,7 @@ function parentView(){
         <div class="acts"><button class="btn ghost" data-act="pdecline" data-id="${q.id}">Decline</button><button class="btn" data-act="papprove" data-id="${q.id}">Approve</button></div></div>`).join('')}
       ${pendingFor(sel).map(q => `<div class="ask"><div class="label">${who} wants: ${esc(q.label)}</div><div>${q.cost} points, asked ${when(q.ts).toLowerCase()}. ${who} has ${bal(sel)}.</div>
         <div class="acts"><button class="btn ghost" data-act="decline" data-id="${q.id}">Decline</button><button class="btn" data-act="approve" data-id="${q.id}">Approve</button></div></div>`).join('')}
+      ${savingFor(sel)}
       ${award}
       ${secHead('Prizes', 'editPrizes')}${prizeList(sel)}
       <p class="soft hint">See ${KIDS[sel].name}’s history and stats in the tabs below.</p>`;
@@ -1292,6 +1335,7 @@ document.addEventListener('click', e => {
   else if(KIDS[r]){
     if(act==='request') requestPrize(r, id);
     else if(act==='cash') cashSheet(r);
+    else if(act==='mgoal') moneyGoalSheet(r);
     else if(act==='cancel') cancelRequest(id);
     else if(act==='play'){ if(gameSecs(r)>0) playGame(id, false); }
     else if(act==='unpetition') cancelPetition(id);
