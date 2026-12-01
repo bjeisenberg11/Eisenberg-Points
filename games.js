@@ -1096,6 +1096,7 @@ const CSS = `
 #ep-game .g-card h2{margin:0 0 6px;font-size:26px;font-weight:700;color:#231c4f}
 .g-card p{margin:0 0 14px;color:#6a6391;font-size:16px}
 .g-card .big{font-size:54px;font-weight:700;line-height:1;margin:4px 0 6px}
+.g-card p.bonus{background:#fff4c2;color:#5a4300;font-weight:700;border-radius:12px;padding:10px 12px}
 #ep-game .g-card button{display:block;width:100%;min-height:48px;border-radius:999px;font-weight:600;font-size:17px;margin-top:8px;background:#231c4f;color:#fff}
 #ep-game .g-card button.gold{background:#ffc93c;color:#231c4f}
 .g-pad{display:flex;justify-content:space-between;align-items:center;padding:10px 18px 14px;gap:16px}
@@ -1161,7 +1162,7 @@ function open(opts){
   c.imageSmoothingEnabled = false;
   const inp = {held:{}, tap:[], px:null};
   let g = null, state = 'ready', raf = 0, last = 0, acc = 0, closed = false, lastHud = '', msgT = 0, shake = 0;
-  const left = () => opts.test ? Infinity : opts.left();
+  const left = () => opts.test || opts.free ? Infinity : opts.left();
   const fx = { msg(text){ msgEl.textContent = text; msgEl.classList.add('on'); clearTimeout(msgT); msgT = setTimeout(() => msgEl.classList.remove('on'), 1300); }, shake(n){ shake = n; } };
   q('.g-name').textContent = NAMES[opts.game];
   const muteBtn = q('.g-mute');
@@ -1184,7 +1185,7 @@ function open(opts){
   const hide = () => { panel.classList.remove('on'); panel.innerHTML = ''; };
   const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
   const hud = () => {
-    const t = opts.test ? 'Test' : (left()>0 ? fmt(left()) : (state==='play' ? 'Last game' : '0:00'));
+    const t = opts.test ? 'Test' : opts.free ? 'No timer' : (left()>0 ? fmt(left()) : (state==='play' ? 'Last game' : '0:00'));
     const key = g.score+'|'+g.lives+'|'+t+'|'+g.info+'|'+g.fireLabel; if(key===lastHud) return; lastHud = key;
     q('.g-score').textContent = g.score; q('.g-lives').textContent = g.lives==null ? '' : '♥'.repeat(Math.max(0,g.lives));
     q('.g-time').textContent = t; q('.g-time').classList.toggle('out', !opts.test && left()<=0);
@@ -1195,12 +1196,12 @@ function open(opts){
     if(left()<=0) return show(`<h2>No game time left</h2><p>Earn more game time, then come back and play.</p><button data-a="quit">Back to games</button>`);
     show(`<h2>${NAMES[opts.game]}</h2><p>${g.hint}</p><button class="gold" data-a="start">Start</button>`); };
   const play = () => { auInit(); hide(); state = 'play'; last = performance.now(); };
-  const pause = () => { if(state!=='play') return; state = 'pause'; musicStop(); auRest(); opts.flush && opts.flush(); show(`<h2>Paused</h2><p>${opts.test ? 'Test mode.' : 'Your game time is not counting down.'}</p><button class="gold" data-a="resume">Keep playing</button><button data-a="quit">Back to games</button>`); };
+  const pause = () => { if(state!=='play') return; state = 'pause'; musicStop(); auRest(); opts.flush && opts.flush(); show(`<h2>Paused</h2><p>${opts.test ? 'Test mode.' : opts.free ? 'No timer.' : 'Your game time is not counting down.'}</p><button class="gold" data-a="resume">Keep playing</button><button data-a="quit">Back to games</button>`); };
   const over = () => {
     state = 'over'; musicStop(true); SFX.over(); setTimeout(auRest, 1200); const prev = opts.test ? 0 : opts.best(), isBest = !opts.test && g.score>prev && g.score>0;
-    if(!opts.test){ opts.onScore(g.score); opts.flush(); }
+    let extra = ''; if(!opts.test){ extra = opts.onScore(g.score) || ''; opts.flush(); }   /* onScore can return a message, e.g. a bonus earned */
     const again = left()>0;
-    show(`<h2>Game over</h2><div class="big">${g.score}</div><p>${isBest ? 'New best score!' : opts.test ? 'Test mode. Scores are not saved.' : 'Your best: '+Math.max(prev,g.score)}</p>
+    show(`<h2>Game over</h2><div class="big">${g.score}</div><p>${isBest ? 'New best score!' : opts.test ? 'Test mode. Scores are not saved.' : 'Your best: '+Math.max(prev,g.score)}</p>${extra ? `<p class="bonus">${extra}</p>` : ''}
       ${again ? '<button class="gold" data-a="again">Play again</button>' : '<p>Your game time is used up. Earn more to play again.</p>'}<button data-a="quit">Back to games</button>`);
     hud();
   };
@@ -1319,7 +1320,7 @@ function open(opts){
     if(closed) return; raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (t-last)/1000); last = t;
     if(state==='play'){
-      if(!opts.test && left()>0) opts.spend(dt);
+      if(!opts.test && !opts.free && left()>0) opts.spend(dt);
       acc += dt; let n = 0;
       while(acc >= 1/60 && n++ < 6){ acc -= 1/60; g.update(inp); inp.tap.length = 0; if(g.over) break; }
       if(acc > 0.2) acc = 0;

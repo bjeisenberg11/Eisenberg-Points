@@ -310,7 +310,7 @@ body.adult .xbtn{width:34px;height:34px;font-size:22px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}
 body.adult .ticket .note{font-size:13.5px;color:var(--soft);opacity:1;margin-top:4px}
 .stbl .row{gap:8px}
-.stbl .c{width:66px;flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.stbl .c{width:60px;flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
 .stbl .c b{font-weight:600}
 .stbl .head{font-size:12.5px;font-weight:600;color:var(--soft);padding-top:8px;padding-bottom:8px}
 .stbl .total{background:var(--press)}
@@ -372,7 +372,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.48';   // bump on every change so Check for update can see it
+const VERSION = '1.49';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -491,7 +491,9 @@ const GAMES = [
   {id:'blocks', name:'Block Drop', emoji:'🧩', blurb:'Turn and stack falling blocks to clear rows.', par:4000}
 ];
 /* Monthly game score: each game's best this month as a percent of that game's par, capped at 150, added up (max 600). */
-const PRIZE_PTS = 10, PCT_CAP = 150;
+const PRIZE_PTS = 10, PCT_CAP = 150, BEAT_PTS = 2;   /* BEAT_PTS: bonus for beating Dad's monthly best in a game, once per game per month */
+const dadBest = (mk, g) => (main && main.dadScores && main.dadScores[mk] && main.dadScores[mk][g]) || 0;
+const beatDad = (mk, g, kid) => !!(main && main.beat && main.beat[mk] && main.beat[mk][g] && main.beat[mk][g][kid]);
 const monthKey = (d = new Date()) => 'm' + d.getFullYear() + String(d.getMonth()+1).padStart(2,'0');
 const monthName = k => new Date(+k.slice(1,5), +k.slice(5)-1, 1).toLocaleDateString([], {month:'long', year:'numeric'});
 const monthBest = (mk, g, kid) => (main && main.monthly && main.monthly[mk] && main.monthly[mk][g] && main.monthly[mk][g][kid]) || 0;
@@ -529,9 +531,9 @@ function gameLogList(){
 }
 function scoreTable(mk){
   const kids = Object.keys(KIDS);
-  return `<div class="list stbl"><div class="row head"><span class="grow">Game</span>${kids.map(k => `<span class="c">${KIDS[k].name}</span>`).join('')}</div>
-    ${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">Par ${g.par.toLocaleString()}</div></span>${kids.map(k => { const b = monthBest(mk,g.id,k); return `<span class="c"><b>${b ? b.toLocaleString() : '\u2013'}</b><span class="sub">${gamePct(g,b)} pts</span></span>`; }).join('')}</div>`).join('')}
-    <div class="row total"><span class="grow label">Total game score</span>${kids.map(k => `<span class="c"><b>${monthTotal(mk,k)}</b><span class="sub">pts</span></span>`).join('')}</div></div>`;
+  return `<div class="list stbl"><div class="row head"><span class="grow">Game</span>${kids.map(k => `<span class="c">${KIDS[k].name}</span>`).join('')}<span class="c">Dad</span></div>
+    ${GAMES.map(g => { const d = dadBest(mk,g.id); return `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">Par ${g.par.toLocaleString()}</div></span>${kids.map(k => { const b = monthBest(mk,g.id,k); return `<span class="c"><b${beatDad(mk,g.id,k) ? ' class="hi"' : ''}>${b ? b.toLocaleString() : '\u2013'}</b><span class="sub">${gamePct(g,b)} pts${beatDad(mk,g.id,k) ? ', beat Dad' : ''}</span></span>`; }).join('')}<span class="c"><b>${d ? d.toLocaleString() : '\u2013'}</b><span class="sub">${d ? 'to beat' : 'not set'}</span></span></div>`; }).join('')}
+    <div class="row total"><span class="grow label">Total game score</span>${kids.map(k => `<span class="c"><b>${monthTotal(mk,k)}</b><span class="sub">pts</span></span>`).join('')}<span class="c"></span></div></div>`;
 }
 const gameSecs = kid => Math.max(0, Math.round((main && main.gameTime && main.gameTime[kid]) || 0));
 const fmtGame = sec => sec>=60 ? `${Math.floor(sec/60)} min` : `${sec} sec`;
@@ -559,10 +561,31 @@ function playGame(game, test){
       const set = {}, mk = monthKey(), prevMonth = monthBest(mk, game, kid), prevAll = best();
       if(sc > prevAll) set[`scores.${game}.${kid}`] = sc;
       if(sc > prevMonth) set[`monthly.${mk}.${game}.${kid}`] = sc;
-      if(Object.keys(set).length) run(store.apply({set}));
-      run(store.addGame(kid, {game, score:sc, ts:Date.now(), end:'over', mk, prevMonth, monthBest:sc>prevMonth, allBest:sc>prevAll, secs:Math.round(used)})); used = 0;
+      let msg = '', addLog;
+      const dad = dadBest(mk, game);
+      if(dad && sc > dad && !beatDad(mk, game, kid)){
+        const name = (GAMES.find(x => x.id===game) || {name:game}).name;
+        set[`beat.${mk}.${game}.${kid}`] = sc; set['balances.'+kid] = INC(BEAT_PTS);
+        addLog = [{kid, id:uid(), entry:{pts:BEAT_PTS, label:`Beat Dad’s ${name} score (${dad.toLocaleString()})`, emoji:'🏅', by:'game', ts:Date.now(), type:'bonus'}}];
+        msg = `You beat Dad’s best this month (${dad.toLocaleString()})! +${BEAT_PTS} points`;
+      }
+      if(Object.keys(set).length) run(store.apply(addLog ? {set, addLog} : {set}));
+      run(store.addGame(kid, {game, score:sc, ts:Date.now(), end:'over', mk, prevMonth, monthBest:sc>prevMonth, allBest:sc>prevAll, secs:Math.round(used), beatDad:!!msg})); used = 0;
+      return msg;
     },
     onQuit: sc => { if(!(sc>0) && used<5){ used = 0; return; } run(store.addGame(kid, {game, score:sc, ts:Date.now(), end:'quit', mk:monthKey(), prevMonth:monthBest(monthKey(), game, kid), secs:Math.round(used)})); used = 0; },
+    onClose: () => render()
+  })).catch(() => toast('Couldn\u2019t load the games. Check the connection and try again.'));
+}
+function playDad(game){
+  loadGames().then(() => window.EPGames.open({ game, free:true,
+    left: () => Infinity, spend: () => {}, flush: () => {},
+    best: () => dadBest(monthKey(), game),
+    onScore: sc => {
+      const mk = monthKey(), prev = dadBest(mk, game);
+      if(sc > prev){ run(store.apply({set:{[`dadScores.${mk}.${game}`]:sc}})); return 'New score for the kids to beat this month.'; }
+      return '';
+    },
     onClose: () => render()
   })).catch(() => toast('Couldn\u2019t load the games. Check the connection and try again.'));
 }
@@ -802,7 +825,7 @@ function showNews(kid){
     ${big ? `<div class="big ${onlyPrize||onlyGame?'':cls(net)}">${big}</div>` : ''}<h3>${esc(title)}</h3>
     <div class="list">${news.slice(0,4).map(e => {
       const by = PARENTS[e.by] ? PARENTS[e.by].name : '';
-      const sub = e.type==='prize' ? 'Approved'+(by?' by '+by:'') : isNo(e) ? (by||'Mom or Dad')+' said no to this one' : e.type==='bonus' ? 'Streak bonus' : e.asked ? 'You asked, '+(by||'Mom or Dad')+' said yes' : by ? 'From '+by : '';
+      const sub = e.type==='prize' ? 'Approved'+(by?' by '+by:'') : isNo(e) ? (by||'Mom or Dad')+' said no to this one' : e.type==='bonus' ? (e.by==='game' ? 'Game bonus' : 'Streak bonus') : e.asked ? 'You asked, '+(by||'Mom or Dad')+' said yes' : by ? 'From '+by : '';
       return `<div class="row"><span class="emo">${esc(e.emoji)}</span><div class="grow"><div class="label">${esc(e.label)}</div>${sub?`<div class="sub">${esc(sub)}</div>`:''}</div><span class="pts ${cls(e.type==='gametime'?e.gsec:e.pts)}">${isNo(e)?'':e.type==='gametime'?signed(gmins(e))+' min':signed(e.pts)}</span></div>`;
     }).join('')}${news.length>4?`<div class="row"><span class="emo"></span><div class="grow sub">and ${news.length-4} more in your history</div></div>`:''}</div>
     ${gsum>0 && !onlyGame ? `<p>Plus ${Math.round(gsum/60)} minutes of game time.</p>` : ''}
@@ -950,7 +973,7 @@ function historyList(kid, parent){
   if(!rows.length) return `<div class="list"><div class="empty">${parent ? 'Nothing yet. Points you give or take away show up here.' : 'Nothing yet. Your points will show up here.'}</div></div>`;
   return `<div class="list">${rows.map(e => {
     const by = PARENTS[e.by] ? PARENTS[e.by].name : '';
-    const what = e.type==='prize' ? 'Prize approved' : e.type==='declined' ? 'Prize request declined' : e.type==='pdeclined' ? 'Points request declined' : e.type==='bonus' ? 'Streak bonus' : e.asked ? 'Asked for' : '';
+    const what = e.type==='prize' ? 'Prize approved' : e.type==='declined' ? 'Prize request declined' : e.type==='pdeclined' ? 'Points request declined' : e.type==='bonus' ? (e.by==='game' ? 'Game bonus' : 'Streak bonus') : e.asked ? 'Asked for' : '';
     const sub = [when(e.ts), what, by && (e.type==='points' ? 'from '+by : 'by '+by), e.gsec && e.type!=='gametime' ? signed(gmins(e))+' min game time' : ''].filter(Boolean).join(', ');
     return `<div class="row"><span class="emo">${esc(e.emoji)}</span><div class="grow"><div class="label">${esc(e.label)}</div><div class="sub">${esc(sub)}</div></div>
       <span class="pts ${cls(e.type==='gametime'?e.gsec:e.pts)}">${e.type==='declined'||e.type==='pdeclined'?'':e.type==='gametime'?signed(gmins(e))+' min':signed(e.pts)}</span>
@@ -997,11 +1020,12 @@ function kidView(kid){
   } else if(ui.ktab==='games'){
     const secs = gameSecs(kid);
     body = `<h2>Games</h2><div class="gtime${secs?'':' none'}"><b>${secs ? fmtGame(secs) : 'No game time'}</b><span>${secs ? 'of game time to play' : 'Earn some from the Earn list. Look for the 🎮.'}</span></div>
-      <div class="list">${GAMES.map(g => `<div class="row"><span class="emo">${g.emoji}</span><div class="grow"><div class="label">${g.name}</div><div class="sub">${g.blurb}</div><div class="sub">${monthBest(monthKey(),g.id,kid) ? `Your best this month: ${monthBest(monthKey(),g.id,kid).toLocaleString()} (${gamePct(g,monthBest(monthKey(),g.id,kid))} game points)` : 'No score yet this month'}</div></div>
+      <div class="list">${GAMES.map(g => `<div class="row"><span class="emo">${g.emoji}</span><div class="grow"><div class="label">${g.name}</div><div class="sub">${g.blurb}</div><div class="sub">${monthBest(monthKey(),g.id,kid) ? `Your best this month: ${monthBest(monthKey(),g.id,kid).toLocaleString()} (${gamePct(g,monthBest(monthKey(),g.id,kid))} game points)` : 'No score yet this month'}</div>${dadBest(monthKey(),g.id) ? `<div class="sub dadline">${beatDad(monthKey(),g.id,kid) ? `🏅 You beat Dad\u2019s ${dadBest(monthKey(),g.id).toLocaleString()} this month!` : `Dad\u2019s best this month: ${dadBest(monthKey(),g.id).toLocaleString()}. Beat it for +${BEAT_PTS} points!`}</div>` : ''}</div>
         ${secs ? `<button class="btn gold small" data-act="play" data-id="${g.id}">Play</button>` : ''}</div>`).join('')}</div>
       <h2>${monthName(monthKey())} game score</h2>
       <p class="soft">Your best score in each game this month counts toward your total. Highest total at the end of the month wins ${PRIZE_PTS} points.</p>
       <div class="race">${Object.keys(KIDS).map(k => `<div class="k-${k}${k===kid?' me':''}"><span>${KIDS[k].name}</span><b>${monthTotal(monthKey(),k)}</b></div>`).join('')}</div>
+      <p class="soft" style="margin-top:12px">Beat Dad\u2019s best score in a game this month and get ${BEAT_PTS} bonus points, once for each game each month. Only finished games count.</p>
       <p class="soft" style="margin-top:12px">The clock only runs while you\u2019re playing. If your time runs out in the middle of a game, you get to finish that game.</p>`;
   } else {
     const w = weekStats(kid,0);
@@ -1224,15 +1248,18 @@ function settingsView(){
   const back = title => `<div class="navrow"><button class="link back" data-act="setup" data-id="">‹ Settings</button></div><h1>${title}</h1>`;
   if(ui.setup==='gtime') return `${back('Game time')}<p class="soft">Which ways to earn also give game time, and how many minutes. Tap one to change it. To give or take away minutes directly, use Award or deduct game time on a kid’s page.</p>
     <div class="list">${earn.map(x => `<button class="row" data-act="edit" data-kind="behaviors" data-id="${x.id}"><span class="grow label">${esc(x.label)}</span><span class="pts${x.gameMin>0 ? ' plus' : ' zero'}">${x.gameMin>0 ? x.gameMin+' min' : 'Off'}</span><span class="chev">›</span></button>`).join('')}</div>`;
-  if(ui.setup==='tests') return `${back('Test a game')}<p class="soft">Test mode has no timer and doesn’t save scores.</p>
-    <div class="list">${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">${g.blurb} Par ${g.par.toLocaleString()}.</div></span><button class="btn ghost small" data-act="play" data-id="${g.id}">Test</button></div>`).join('')}</div>`;
+  if(ui.setup==='tests'){
+    const dad = role()==='dad', mk = monthKey();
+    return `${back(dad ? 'Play or test a game' : 'Test a game')}<p class="soft">${dad ? `Play has no timer and saves your score. Your best this month in each game is the score for the kids to beat; each kid who beats it gets ${BEAT_PTS} bonus points, once per game each month. ` : ''}Test has no timer and doesn’t save scores.</p>
+    <div class="list">${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">${dad ? (dadBest(mk,g.id) ? `Your best this month: ${dadBest(mk,g.id).toLocaleString()}` : 'No score yet this month') + `. Par ${g.par.toLocaleString()}.` : `${g.blurb} Par ${g.par.toLocaleString()}.`}</div></span>${dad ? `<button class="btn small" data-act="dadplay" data-id="${g.id}">Play</button>` : ''}<button class="btn ghost small" data-act="play" data-id="${g.id}">Test</button></div>`).join('')}</div>`;
+  }
   const row = (attrs, label, sub, right, chev=true) => `<button class="row" ${attrs}><span class="grow"><span class="label">${label}</span>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${right!=null ? `<span class="pts">${right}</span>` : ''}${chev ? '<span class="chev">›</span>' : ''}</button>`;
   return `<h1>Settings</h1>
     <h2>Rewards</h2><div class="list">${row('data-act="cashrate"', 'Cash-out rate', 'Kids can trade points for dollars', `${cashRate()} pts = $1`)}</div>
     <p class="soft hint">Activities and prizes are edited where you use them: tap Edit next to Quick award or Prizes on the Kids tab.</p>
     <h2>Games</h2><div class="list">
       ${row('data-act="setup" data-id="gtime"', 'Game time', gt.length ? `${gt.length} ${gt.length===1 ? 'activity gives' : 'activities give'} game time` : 'No activities give game time yet')}
-      ${row('data-act="setup" data-id="tests"', 'Test a game', `${GAMES.length} games, no timer, scores not saved`)}</div>
+      ${row('data-act="setup" data-id="tests"', role()==='dad' ? 'Play or test a game' : 'Test a game', role()==='dad' ? 'Set this month’s scores for the kids to beat' : `${GAMES.length} games, no timer, scores not saved`)}</div>
     <h2>Account</h2><div class="list">
       ${row('data-act="switch"', 'Use this device as someone else', `Signed in as ${PARENTS[role()].name}`)}
       ${row('data-act="newpin"', 'Change the parent PIN', '')}</div>
@@ -1326,7 +1353,7 @@ document.addEventListener('click', e => {
   else if(ui.viewAs && isParent(r)){   // previewing a kid's screen: tabs and games work, nothing gets saved
     if(act==='switch'){ ui.viewAs = null; render(); window.scrollTo(0,0); }
     else if(act==='play') playGame(id, true);
-    else if(['request','cancel','unpetition','petition','goal','cash'].includes(act)) toast(`Preview only. Nothing was sent or saved for ${KIDS[ui.viewAs].name}.`);
+    else if(['request','cancel','unpetition','petition','goal','cash','mgoal'].includes(act)) toast(`Preview only. Nothing was sent or saved for ${KIDS[ui.viewAs].name}.`);
   }
   else if(act==='switch'){
     const out = () => { ls.set('ep_role', null); ui.setup = false; ui.games = false; $('#toast').className = ''; render(); };
@@ -1350,6 +1377,7 @@ document.addEventListener('click', e => {
     else if(act==='custom') customSheet(ui.kid, id);
     else if(act==='pick') pickSheet(id);
     else if(act==='play') playGame(id, true);
+    else if(act==='dadplay') playDad(id);
     else if(act==='gtime') gameTimeSheet(ui.kid);
     else if(act==='prize') awardPrize(id);
     else if(act==='remove'){ removeEntry(b.dataset.kid, id, +b.dataset.pts, +b.dataset.gsec || 0); toast('Removed'); }
