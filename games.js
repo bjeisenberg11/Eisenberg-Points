@@ -800,9 +800,31 @@ function chase(fx){
   const EYES = spr(['...........','...........','...........','.ww....ww..','.wk....wk..','...........'], {w:'#fff', k:'#4cc9f0'});
   const CHEESE = spr(['....yy....','...yyyy...','..yyoyyy..','.yyyyyyoy.','yyoyyyyyyy','yyyyyoyyyy','oooooooooo'], {y:'#ffd166', o:'#f0a92e'});
   const BERRY = spr(['....gg...','...g.....','.rr.g.rr.','rrrrrrrrr','rwrrrrrrr','rrrrrrrrr','.rrrrrrr.','..rrrrr..','...rrr...'], {r:'#ff4d5a', w:'#ffb3b8', g:'#6fd36b'});
-  const COLORS = ['#ff9f43','#ff7eb6','#4cc9f0','#7bd389'], CSPR = COLORS.map(catSpr), CORNER = [{c:17,r:1},{c:1,r:1},{c:17,r:19},{c:1,r:19}];
+  let COLORS = ['#ff9f43','#ff7eb6','#4cc9f0','#7bd389'], CSPR = COLORS.map(catSpr), CORNER = [{c:17,r:1},{c:1,r:1},{c:17,r:19},{c:1,r:19}];
+  let CHEESE_C = '#ffd84d', DOT_C = ['#ffd98a','#ffe7b0'], WALL = ['#4d7cff','#6f95ff','rgba(200,215,255,.55)'], SPIN = false;
+  /* Seasonal looks. Hanukkah: the mouse wears a kippah, the chasers are dreidels (nun, gimel, hey, shin),
+     crumbs are gelt coins, the big power-ups are jelly donuts (sufganiyot) and the bonus is a latke. */
+  const HANUKKAH = fx.theme==='hanukkah';
+  if(HANUKKAH){
+    const KIP = MOUSE.map((r,i) => i===1 ? '..ee..bbb..' : i===2 ? '.eppebbbbb.' : r), kpal = Object.assign({b:'#3d7bff'}, mpal);
+    const K1 = spr(KIP, kpal), K2 = spr(KIP.map((r,i) => i===6 ? 'tgggggg....' : i===7 ? '..ggggggw..' : r), Object.assign({w:'#fff'}, kpal));
+    MS.splice(0, 2, ...[K1, K2].map(m => ({right:m, left:flip(m), up:rot(m,3), down:rot(m,1)})));
+    const LET = {nun:['.www.','...w.','...w.','...w.','.www.'], gimel:['.ww..','..w..','..w..','.w.w.','w..w.'], hey:['wwwww','....w','w...w','w...w','w...w'], shin:['w.w.w','w.w.w','w.w.w','w.w.w','wwwww']};
+    const dreidel = (letter, pal) => spr(['.....h.....','.....h.....','..bbbbbbb..','.bbbbbbbbb.',
+      ...LET[letter].map(r => '.bb'+r.replace(/\./g,'b')+'bb.'), '..bbbbbbb..', '....bbb....'].map(r => r.slice(0,11)), pal);
+    COLORS = ['#4d7cff','#ffd84d','#e8ecff','#3fe0ff'];
+    CSPR = ['nun','gimel','hey','shin'].map((l,i) => dreidel(l, {h:'#c9d3ff', b:COLORS[i], w:['#ffffff','#1f3fa8','#3d7bff','#1f3fa8'][i]}));
+    const SD = ['.....h.....','.....h.....','..bbbbbbb..','.bbbbbbbbb.','.bbwbbbwbb.','.bbwbbbwbb.','.bbbbbbbbb.','.bwbwbwbwb.','.bbwbwbwbb.','..bbbbbbb..','....bbb....'];
+    SC1.getContext('2d').clearRect(0,0,99,99); SC1.getContext('2d').drawImage(spr(SD, {h:'#8ea2ff', b:'#3d5bd9', w:'#ffe1ec'}), 0, 0);
+    SC2.getContext('2d').clearRect(0,0,99,99); SC2.getContext('2d').drawImage(spr(SD, {h:'#ffffff', b:'#e8ecff', w:'#ff5a5f'}), 0, 0);
+    const donut = spr(['...ddd...','.dsdsdsd.','ddddrdddd','dddrrrddd','ddddrdddd','.ddddddd.','...ddd...'], {d:'#e8a24f', s:'#ffffff', r:'#ff4d6d'});
+    const latke = spr(['..lllll..','.lllllll.','llmlllmll','lllllllll','llllmllll','.lllllll.','..lllll..'], {l:'#e3a447', m:'#9a6324'});
+    CHEESE.getContext('2d').clearRect(0,0,99,99); CHEESE.width = donut.width; CHEESE.height = donut.height; CHEESE.getContext('2d').drawImage(donut, 0, 0);
+    BERRY.getContext('2d').clearRect(0,0,99,99); BERRY.width = latke.width; BERRY.height = latke.height; BERRY.getContext('2d').drawImage(latke, 0, 0);
+    CHEESE_C = '#ff4d6d'; DOT_C = ['#ffd84d','#fff2b0']; WALL = ['#3d7bff','#5f8dff','rgba(235,240,255,.75)']; SPIN = true;
+  }
   let dots, left, pl, cats, level = 1, fright = 0, chain = 0, mode = 'scatter', modeT = 0, dead = 0, wait = 0, bonus = null, eaten = 0, tick = 0, want = null, extra = false, munch = 0;
-  const g = {score:0, lives:3, over:false, pad:'dpad', info:'Level 1', hint:'Swipe anywhere on the screen to steer (one swipe, one turn), or keep your thumb on the arrow pad and slide it. You can turn early: the mouse turns at the next corner. Eat every crumb, and grab a big cheese to chase the cats.'};
+  const g = {score:0, lives:3, over:false, pad:'dpad', info:'Level 1', hint:'Swipe anywhere on the screen to steer (one swipe, one turn), or keep your thumb on the arrow pad and slide it. You can turn early: the mouse turns at the next corner. ' + (HANUKKAH ? 'Happy Hanukkah! Collect every gelt coin, and grab a jelly donut to chase the dreidels. Watch for the latke!' : 'Eat every crumb, and grab a big cheese to chase the cats.')};
   const P = Parts();
   function fill(){ dots = MAP.map(r => [...r].map(ch => ch==='.' || ch==='o' ? ch : '')); left = 150; eaten = 0; bonus = null; }
   function place(){
@@ -877,9 +899,10 @@ function chase(fx){
     }
     if(!extra && g.score >= 3000){ extra = true; g.lives++; SFX.life(); fx.msg('Extra life'); }
   };
-  const BG = {}, CHEESE_G = neonPix(CHEESE, '#ffd84d'), BERRY_G = neonPix(BERRY, '#ff4d6d'), EYES_G = neonPix(EYES, '#3fe0ff'), SC1G = neonPix(SC1, '#4d7cff'), SC2G = neonPix(SC2, '#e8ecff');
+  const BG = {}, CHEESE_G = neonPix(CHEESE, CHEESE_C), BERRY_G = neonPix(BERRY, HANUKKAH ? '#ffb347' : '#ff4d6d'), EYES_G = neonPix(EYES, '#3fe0ff'), SC1G = neonPix(SC1, '#4d7cff'), SC2G = neonPix(SC2, '#e8ecff');
   const CATG = CSPR.map((s,i) => neonPix(s, COLORS[i])), MSG = MS.map(m => { const o = {}; for(const k in m) o[k] = neonPix(m[k], '#d8deff'); return o; });
-  const DOT = glow(2, 2, x => { halo(x, '#ffd98a', 2); x.fillStyle = '#ffe7b0'; x.fillRect(0,0,2,2); }, 3);
+  const DOT = HANUKKAH ? glow(3, 3, x => { halo(x, '#ffd84d', 2); x.fillStyle = '#e8b528'; x.beginPath(); x.arc(1.5,1.5,1.5,0,7); x.fill(); x.fillStyle = '#fff2b0'; x.beginPath(); x.arc(1.5,1.5,.8,0,7); x.fill(); }, 3)
+    : glow(2, 2, x => { halo(x, DOT_C[0], 2); x.fillStyle = DOT_C[1]; x.fillRect(0,0,2,2); }, 3);
   g.draw = c => {
     bgCache(c, BG, 'm', x => {
       x.fillStyle = '#04030c'; x.fillRect(0,0,W,H);
@@ -900,12 +923,12 @@ function chase(fx){
         if(dn && lf && !wall(r+1,cc-1)){ x.moveTo(X+i, Y+T); x.lineTo(X+i, Y+T-i); x.lineTo(X, Y+T-i); }
         if(dn && rt && !wall(r+1,cc+1)){ x.moveTo(X+T-i, Y+T); x.lineTo(X+T-i, Y+T-i); x.lineTo(X+T, Y+T-i); }
       }
-      halo(x, '#4d7cff', 4); x.strokeStyle = '#6f95ff'; x.lineWidth = 1.2; x.stroke(); noHalo(x); x.strokeStyle = 'rgba(200,215,255,.55)'; x.lineWidth = .4; x.stroke();
+      halo(x, WALL[0], 4); x.strokeStyle = WALL[1]; x.lineWidth = 1.2; x.stroke(); noHalo(x); x.strokeStyle = WALL[2]; x.lineWidth = .4; x.stroke();
       for(let r=0;r<ROWS;r++) for(let cc=0;cc<COLS;cc++) if(MAP[r][cc]==='-'){ halo(x, '#ff3cc8', 3); x.fillStyle = '#ff9be6'; x.fillRect(MX+cc*T, MY+r*T+5, T, 1.5); noHalo(x); }
     });
     for(let r=0;r<ROWS;r++) for(let k=0;k<COLS;k++){
       const d = dots[r][k]; if(!d) continue;
-      if(d==='.') stamp(c, DOT, cx(k)-1, cy(r)-1);
+      if(d==='.') stamp(c, DOT, cx(k)-DOT.w/2, cy(r)-DOT.h/2);
       else if(tick%30 < 22) stampC(c, CHEESE_G, cx(k), cy(r));
     }
     if(bonus && (bonus.t>120 || tick%10<6)) stamp(c, BERRY_G, cx(9)-4, cy(11)-5);
@@ -913,6 +936,7 @@ function chase(fx){
       const X = a.x-5, Y = a.y-5 + (a.st==='pen' && tick%40<20 ? 1 : 0);
       if(a.st==='eyes') stamp(c, EYES_G, X, Y+1);
       else if(a.scared) stamp(c, fright<120 && tick%16<8 ? SC2G : SC1G, X, Y);
+      else if(SPIN){ c.save(); c.translate(a.x, a.y+4); c.rotate(Math.sin(tick/5 + a.i*1.7)*.22); stamp(c, CATG[a.i], -5.5, -9); c.restore(); }   /* dreidels wobble like they're spinning */
       else stamp(c, CATG[a.i], X, Y);
     }
     if(dead){ if(dead>20){ const kk = (80-dead)/60, s = Math.max(0, 11*(1-kk)); if(s>.5){ c.save(); c.translate(pl.x, pl.y); c.rotate(kk*9); c.scale(s/11, s/11); stamp(c, MSG[0].right, -5.5, -5.5); c.restore(); } } }
@@ -1163,7 +1187,7 @@ function open(opts){
   const inp = {held:{}, tap:[], px:null};
   let g = null, state = 'ready', raf = 0, last = 0, acc = 0, closed = false, lastHud = '', msgT = 0, shake = 0;
   const left = () => opts.test || opts.free ? Infinity : opts.left();
-  const fx = { msg(text){ msgEl.textContent = text; msgEl.classList.add('on'); clearTimeout(msgT); msgT = setTimeout(() => msgEl.classList.remove('on'), 1300); }, shake(n){ shake = n; } };
+  const fx = { theme: opts.theme || '', msg(text){ msgEl.textContent = text; msgEl.classList.add('on'); clearTimeout(msgT); msgT = setTimeout(() => msgEl.classList.remove('on'), 1300); }, shake(n){ shake = n; } };
   q('.g-name').textContent = NAMES[opts.game];
   const muteBtn = q('.g-mute');
   const paintMute = () => { muteBtn.textContent = AU.muted ? '\u{1F507}' : '\u{1F50A}'; muteBtn.classList.toggle('off', AU.muted); muteBtn.setAttribute('aria-label', AU.muted ? 'Turn sound on' : 'Turn sound off'); };
