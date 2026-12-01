@@ -63,6 +63,24 @@ const SONGS = {
     return {lead, bass};
   })()
 };
+/* Hanukkah: an original freylekhs-style tune (written for this app) in the freygish mode on D,
+   the bright minor-ish scale heard in klezmer and Jewish holiday music. Bass plays oom-pah: root, fifth. */
+SONGS.hanukkah = (() => {
+  const L = [
+    [[62,1],[66,1],[67,1],[69,1],[70,2],[69,2]], [[69,1],[67,1],[66,1],[67,1],[69,4]],
+    [[72,1],[70,1],[69,1],[70,1],[72,2],[70,1],[69,1]], [[67,2],[66,2],[63,2],[62,2]],
+    [[62,1],[66,1],[69,1],[74,1],[75,2],[74,2]], [[72,1],[70,1],[69,1],[67,1],[69,4]],
+    [[70,1],[69,1],[67,1],[66,1],[67,2],[66,1],[63,1]], [[62,4],[0,2],[62,1],[62,1]],
+    [[74,2],[74,1],[72,1],[70,2],[72,2]], [[74,2],[75,1],[74,1],[72,4]],
+    [[70,2],[70,1],[69,1],[67,2],[69,2]], [[70,1],[72,1],[70,1],[69,1],[67,4]],
+    [[67,1],[69,1],[70,1],[72,1],[74,2],[78,2]], [[79,2],[78,1],[75,1],[74,4]],
+    [[72,1],[70,1],[69,1],[67,1],[66,2],[63,2]], [[62,6],[0,2]]];
+  const roots = [38,38,36,38,38,43,36,38, 43,43,36,43,36,38,36,38];
+  const lead = [], bass = [];
+  for(const bar of L) for(const [m,l] of bar){ lead.push([m,l]); for(let k=1;k<l;k++) lead.push(null); }
+  for(const r of roots) for(let k=0;k<8;k++) bass.push(r + (k%2 ? 19 : 12));
+  return {lead, bass};
+})();
 const MUS = {song:null, k:0, t:null};
 function musicTick(name, step){
   if(AU.muted || !AU.ctx || AU.ctx.state!=='running' || !SONGS[name]){ MUS.t = null; return; }
@@ -833,6 +851,7 @@ function chase(fx){
   }
   fill(); place();
   g.oneSwipe = true;   /* one swipe = one direction, so a thumb curling at the end doesn't change course */
+  if(HANUKKAH){ g.music = 'hanukkah'; g.musicStep = () => Math.max(.11, .17 - (level-1)*.01); }
   g._dbg = k => { if(k==='win'){ dots.forEach(r => r.fill('')); left = 0; } if(k==='fright'){ fright = 400; cats.forEach(a => { if(a.st==='run') a.scared = true; }); } };
   const atC = a => (a.x-MX-6) % T === 0 && (a.y-MY-6) % T === 0;
   const tc = a => Math.round((a.x-MX-6)/T), tr = a => Math.round((a.y-MY-6)/T);
