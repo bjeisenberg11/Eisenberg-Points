@@ -144,6 +144,12 @@ button.row:active{background:var(--press)}
 .goalcard{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:10px}
 body.adult .goalcard{border-radius:12px;box-shadow:0 0 0 1px var(--line)}
 .goalcard .bar{margin-top:8px}
+.howto{background:var(--card);border-radius:18px;padding:14px 16px;margin-top:14px}
+.howto summary{font-weight:700;font-size:17px;cursor:pointer;list-style-position:inside}
+.howto ol{list-style:none;padding:0;margin:12px 0 4px}
+.howto li{margin:0 0 12px;line-height:1.4}
+.howto li b{display:block}
+.howto p{margin:4px 0 0}
 .stbl b.hi{color:var(--plus)}
 .half{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #pop{position:fixed;inset:0;background:rgba(35,28,79,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;overflow:hidden}
@@ -372,7 +378,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.49';   // bump on every change so Check for update can see it
+const VERSION = '1.50';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -1020,13 +1026,21 @@ function kidView(kid){
   } else if(ui.ktab==='games'){
     const secs = gameSecs(kid);
     body = `<h2>Games</h2><div class="gtime${secs?'':' none'}"><b>${secs ? fmtGame(secs) : 'No game time'}</b><span>${secs ? 'of game time to play' : 'Earn some from the Earn list. Look for the 🎮.'}</span></div>
-      <div class="list">${GAMES.map(g => `<div class="row"><span class="emo">${g.emoji}</span><div class="grow"><div class="label">${g.name}</div><div class="sub">${g.blurb}</div><div class="sub">${monthBest(monthKey(),g.id,kid) ? `Your best this month: ${monthBest(monthKey(),g.id,kid).toLocaleString()} (${gamePct(g,monthBest(monthKey(),g.id,kid))} game points)` : 'No score yet this month'}</div>${dadBest(monthKey(),g.id) ? `<div class="sub dadline">${beatDad(monthKey(),g.id,kid) ? `🏅 You beat Dad\u2019s ${dadBest(monthKey(),g.id).toLocaleString()} this month!` : `Dad\u2019s best this month: ${dadBest(monthKey(),g.id).toLocaleString()}. Beat it for +${BEAT_PTS} points!`}</div>` : ''}</div>
+      <div class="list">${GAMES.map(g => `<div class="row"><span class="emo">${g.emoji}</span><div class="grow"><div class="label">${g.name}</div><div class="sub">${g.blurb}</div><div class="sub">${monthBest(monthKey(),g.id,kid) ? `Your best this month: ${monthBest(monthKey(),g.id,kid).toLocaleString()}, worth ${gamePct(g,monthBest(monthKey(),g.id,kid))} toward your game score` : `No score yet this month. Score ${g.par.toLocaleString()} to get 100.`}</div>${dadBest(monthKey(),g.id) ? `<div class="sub dadline">${beatDad(monthKey(),g.id,kid) ? `🏅 You beat Dad\u2019s ${dadBest(monthKey(),g.id).toLocaleString()} this month!` : `Dad\u2019s best this month: ${dadBest(monthKey(),g.id).toLocaleString()}. Beat it for +${BEAT_PTS} points!`}</div>` : ''}</div>
         ${secs ? `<button class="btn gold small" data-act="play" data-id="${g.id}">Play</button>` : ''}</div>`).join('')}</div>
       <h2>${monthName(monthKey())} game score</h2>
-      <p class="soft">Your best score in each game this month counts toward your total. Highest total at the end of the month wins ${PRIZE_PTS} points.</p>
       <div class="race">${Object.keys(KIDS).map(k => `<div class="k-${k}${k===kid?' me':''}"><span>${KIDS[k].name}</span><b>${monthTotal(monthKey(),k)}</b></div>`).join('')}</div>
-      <p class="soft" style="margin-top:12px">Beat Dad\u2019s best score in a game this month and get ${BEAT_PTS} bonus points, once for each game each month. Only finished games count.</p>
-      <p class="soft" style="margin-top:12px">The clock only runs while you\u2019re playing. If your time runs out in the middle of a game, you get to finish that game.</p>`;
+      <details class="howto"${ui.howto===false ? '' : ' open'} ontoggle="ui.howto=this.open"><summary>How games and points work</summary>
+        <ol>
+          <li><b>🎮 Get game time.</b> Some things on the Earn list give you game time. The clock only runs while you play. If it runs out in the middle of a game, you get to finish that game.</li>
+          <li><b>🎯 Every game has a target score.</b> Hit the target and that game is worth 100 toward your game score. Score higher and it\u2019s worth more, up to 150. Score half the target and it\u2019s worth 50.</li>
+          <li><b>➕ Your game score is all ${GAMES.length} games added up.</b> Only your best try in each game this month counts, so a bad game never hurts you. Play all ${GAMES.length} to get the biggest score.</li>
+          <li><b>🏆 Win the month, win real points.</b> Whoever has the biggest game score on the last day of the month gets ${PRIZE_PTS} points. If it\u2019s a tie, you each get ${PRIZE_PTS/2}.</li>
+          <li><b>🏅 Beat Dad, get ${BEAT_PTS} points.</b> If Dad played a game this month, beat his score to get ${BEAT_PTS} points right away. You can do this once in each game every month.</li>
+          <li><b>✅ Only finished games count.</b> A game counts when you run out of lives. If you leave in the middle, that score doesn\u2019t count.</li>
+        </ol>
+        <p class="soft">Your game score isn\u2019t the same as your points. Game score is just for the monthly race. Points are what you spend on prizes and cash.</p>
+      </details>`;
   } else {
     const w = weekStats(kid,0);
     body = `<h2>What happened</h2><p class="soft">This week: ${signed(w.earned)} earned, ${signed(-w.lost)} lost.</p>${historyList(kid,false)}`;
