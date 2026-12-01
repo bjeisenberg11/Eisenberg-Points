@@ -378,7 +378,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.51';   // bump on every change so Check for update can see it
+const VERSION = '1.52';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -511,7 +511,9 @@ function season(now = new Date()){
 }
 const gameBlurb = g => g.id==='chase' && season() ? season().blurb : g.blurb;
 const PRIZE_PTS = 10, PCT_CAP = 150, BEAT_PTS = 2;   /* BEAT_PTS: bonus for beating Dad's monthly best in a game, once per game per month */
-const dadBest = (mk, g) => (main && main.dadScores && main.dadScores[mk] && main.dadScores[mk][g]) || 0;
+const DAD_START = 'm202612';   /* Dad's scores-to-beat competition starts December 2026; earlier months are ignored */
+const dadOn = (mk = monthKey()) => mk >= DAD_START;
+const dadBest = (mk, g) => (dadOn(mk) && main && main.dadScores && main.dadScores[mk] && main.dadScores[mk][g]) || 0;
 const beatDad = (mk, g, kid) => !!(main && main.beat && main.beat[mk] && main.beat[mk][g] && main.beat[mk][g][kid]);
 const monthKey = (d = new Date()) => 'm' + d.getFullYear() + String(d.getMonth()+1).padStart(2,'0');
 const monthName = k => new Date(+k.slice(1,5), +k.slice(5)-1, 1).toLocaleDateString([], {month:'long', year:'numeric'});
@@ -602,6 +604,7 @@ function playDad(game){
     best: () => dadBest(monthKey(), game),
     onScore: sc => {
       const mk = monthKey(), prev = dadBest(mk, game);
+      if(!dadOn(mk)) return 'Practice round. Your scores start counting December 1.';
       if(sc > prev){ run(store.apply({set:{[`dadScores.${mk}.${game}`]:sc}})); return 'New score for the kids to beat this month.'; }
       return '';
     },
@@ -1049,7 +1052,7 @@ function kidView(kid){
           <li><b>🎯 Every game has a target score.</b> Hit the target and that game is worth 100 toward your game score. Score higher and it\u2019s worth more, up to 150. Score half the target and it\u2019s worth 50.</li>
           <li><b>➕ Your game score is all ${GAMES.length} games added up.</b> Only your best try in each game this month counts, so a bad game never hurts you. Play all ${GAMES.length} to get the biggest score.</li>
           <li><b>🏆 Win the month, win real points.</b> Whoever has the biggest game score on the last day of the month gets ${PRIZE_PTS} points. If it\u2019s a tie, you each get ${PRIZE_PTS/2}.</li>
-          <li><b>🏅 Beat Dad, get ${BEAT_PTS} points.</b> If Dad played a game this month, beat his score to get ${BEAT_PTS} points right away. You can do this once in each game every month.</li>
+          <li><b>🏅 Beat Dad, get ${BEAT_PTS} points${dadOn() ? '' : ' (starts December 1)'}.</b> If Dad played a game this month, beat his score to get ${BEAT_PTS} points right away. You can do this once in each game every month.</li>
           <li><b>✅ Only finished games count.</b> A game counts when you run out of lives. If you leave in the middle, that score doesn\u2019t count.</li>
         </ol>
         <p class="soft">Your game score isn\u2019t the same as your points. Game score is just for the monthly race. Points are what you spend on prizes and cash.</p>
@@ -1277,7 +1280,7 @@ function settingsView(){
     <div class="list">${earn.map(x => `<button class="row" data-act="edit" data-kind="behaviors" data-id="${x.id}"><span class="grow label">${esc(x.label)}</span><span class="pts${x.gameMin>0 ? ' plus' : ' zero'}">${x.gameMin>0 ? x.gameMin+' min' : 'Off'}</span><span class="chev">›</span></button>`).join('')}</div>`;
   if(ui.setup==='tests'){
     const dad = role()==='dad', mk = monthKey();
-    return `${back(dad ? 'Play or test a game' : 'Test a game')}<p class="soft">${dad ? `Play has no timer and saves your score. Your best this month in each game is the score for the kids to beat; each kid who beats it gets ${BEAT_PTS} bonus points, once per game each month. ` : ''}Test has no timer and doesn’t save scores.</p>
+    return `${back(dad ? 'Play or test a game' : 'Test a game')}<p class="soft">${dad && !dadOn(mk) ? `<b>Your scores-to-beat competition starts December 1.</b> Until then, Play is just for practice. ` : ''}${dad ? `Play has no timer and saves your score. Your best this month in each game is the score for the kids to beat; each kid who beats it gets ${BEAT_PTS} bonus points, once per game each month. ` : ''}Test has no timer and doesn’t save scores.</p>
     <div class="list">${GAMES.map(g => `<div class="row"><span class="grow"><span class="label">${g.name}</span><div class="sub">${dad ? (dadBest(mk,g.id) ? `Your best this month: ${dadBest(mk,g.id).toLocaleString()}` : 'No score yet this month') + `. Par ${g.par.toLocaleString()}.` : `${gameBlurb(g)} Par ${g.par.toLocaleString()}.`}</div></span>${dad ? `<button class="btn small" data-act="dadplay" data-id="${g.id}">Play</button>` : ''}<button class="btn ghost small" data-act="play" data-id="${g.id}">Test</button></div>`).join('')}</div>`;
   }
   const row = (attrs, label, sub, right, chev=true) => `<button class="row" ${attrs}><span class="grow"><span class="label">${label}</span>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${right!=null ? `<span class="pts">${right}</span>` : ''}${chev ? '<span class="chev">›</span>' : ''}</button>`;
@@ -1286,7 +1289,7 @@ function settingsView(){
     <p class="soft hint">Activities and prizes are edited where you use them: tap Edit next to Quick award or Prizes on the Kids tab.</p>
     <h2>Games</h2><div class="list">
       ${row('data-act="setup" data-id="gtime"', 'Game time', gt.length ? `${gt.length} ${gt.length===1 ? 'activity gives' : 'activities give'} game time` : 'No activities give game time yet')}
-      ${row('data-act="setup" data-id="tests"', role()==='dad' ? 'Play or test a game' : 'Test a game', role()==='dad' ? 'Set this month’s scores for the kids to beat' : `${GAMES.length} games, no timer, scores not saved`)}</div>
+      ${row('data-act="setup" data-id="tests"', role()==='dad' ? 'Play or test a game' : 'Test a game', role()==='dad' ? (dadOn() ? 'Set this month’s scores for the kids to beat' : 'Scores to beat start December 1') : `${GAMES.length} games, no timer, scores not saved`)}</div>
     <h2>Account</h2><div class="list">
       ${row('data-act="switch"', 'Use this device as someone else', `Signed in as ${PARENTS[role()].name}`)}
       ${row('data-act="newpin"', 'Change the parent PIN', '')}</div>
