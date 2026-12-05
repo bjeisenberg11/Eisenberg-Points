@@ -3,14 +3,19 @@
 _Rewrite this file at the end of every session. Keep it to what the next session needs: current state, anything half-done, known problems. Old detail belongs in git history, not here._
 
 **Last updated:** 2026-12-04
-**Live version:** 1.54
+**Live version:** 1.55
 
 ## Current state
-- Latest change: points comparison in Stats › Both kids (v1.54).
+- Latest change (v1.55): Stats pages were too long to scroll, so they're split into sections with an underlined section switch under the kid switch. Per kid: Points / Activities / Game time. Both kids: Points / Games / By month / Game log. Ranges (week / month / all time) still apply where relevant.
+- v1.54 added the side-by-side points table in Stats › Both kids.
 - Bottom-tab-bar redesign is live and is the model for the owner's other apps.
+- Six games now (Snake, Brick Breaker, Space Blasters, Road Hopper, Cheese Chase, Block Drop), not four.
+- Cheese Chase has a seasonal Hanukkah look and its own original music, on automatically from a week before Hanukkah through the last day (dates in `SEASONS`, through 2030).
+- Dad's monthly scores to beat start December 2026 (`DAD_START`); kids get 2 points the first time they beat each one per month.
 
 ## In progress
 - Nothing half-done.
 
 ## Known issues / watch-outs
 - About 45 screenshot PNGs sit in the repo root from past design reviews. The app doesn't use them. Ask the owner before deleting.
+- `CLAUDE.md` says the arcade has four games; it has six.
