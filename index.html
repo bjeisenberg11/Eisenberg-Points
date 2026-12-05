@@ -150,7 +150,7 @@ body.adult .goalcard{border-radius:12px;box-shadow:0 0 0 1px var(--line)}
 .howto li{margin:0 0 12px;line-height:1.4}
 .howto li b{display:block}
 .howto p{margin:4px 0 0}
-.stbl b.hi{color:var(--plus)}
+.stbl b.hi,.stbl b.lo{color:var(--plus)}
 .half{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #pop{position:fixed;inset:0;background:rgba(35,28,79,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;overflow:hidden}
 #pop.open{display:flex}
@@ -378,7 +378,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.53';   // bump on every change so Check for update can see it
+const VERSION = '1.54';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -1194,7 +1194,26 @@ function bothStats(){
       ${kids.map((k,i) => `<span class="c"><b${win.includes(k) && m<mk ? ' class="hi"' : ''}>${hmc(aw[i])}</b><span class="sub">${tot[i]} pts</span></span>`).join('')}</div>`;
   }).join('');
   const loading = kids.some(k => !fullLog[k] && logs[k].length >= 300);
-  return `<h2>This month</h2>${compare}
+  /* points side by side, for the same week / month / all-time switch as each kid's stats */
+  const r = ui.srange, [a, z] = r==='week' ? [weekStart(0), Infinity] : r==='month' ? [monthStart(0), Infinity] : [0, Infinity];
+  const ps = Object.fromEntries(kids.map(k => [k, rangeStats(statRows(k), a, z)]));
+  const days = r==='all' ? null : Math.max(1, Math.ceil((Date.now() - a)/864e5));
+  const low = vals => { const mn = Math.min(...vals); return vals.map(v => v===mn && vals.filter(x => x===mn).length===1 && Math.max(...vals)>0); };
+  const rowLow = (label, sub, vals, fmt) => { const l = low(vals); return `<div class="row"><span class="grow"><span class="label">${label}</span>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${vals.map((v,i) => `<span class="c"><b${l[i] ? ' class="lo"' : ''}>${fmt(v)}</b></span>`).join('')}</div>`; };
+  const plainRow = (label, sub, vals, fmt) => `<div class="row"><span class="grow"><span class="label">${label}</span>${sub ? `<div class="sub">${sub}</div>` : ''}</span>${vals.map(v => `<span class="c"><b>${fmt(v)}</b></span>`).join('')}</div>`;
+  const pts = `<h2>Points</h2>${tabs('srange', [['week','This week'],['month','This month'],['all','All time']])}
+    <div class="list stbl">${head(r==='week' ? 'This week' : r==='month' ? monthName(mk) : 'All time')}
+      ${row('Balance now', '', kids.map(k => bal(k)), v => v)}
+      ${row('Earned', '', kids.map(k => ps[k].earned), v => signed(v))}
+      ${rowLow('Lost', 'Fewer is better', kids.map(k => ps[k].lost), v => v ? signed(-v) : '0')}
+      ${row('Net', '', kids.map(k => ps[k].earned - ps[k].lost), v => signed(v))}
+      ${row('Days earning points', days ? `Out of ${days}` : '', kids.map(k => ps[k].days.size), v => v)}
+      ${row('Streak bonuses', '', kids.map(k => ps[k].bonus), v => v ? signed(v) : '0')}
+      ${plainRow('Spent on prizes', '', kids.map(k => ps[k].spent), v => v)}
+      ${plainRow('Cashed out', '', kids.map(k => ps[k].cash), v => '$'+v)}
+      ${plainRow('Cash-out value now', `${cashRate()} pts = $1`, kids.map(k => cashMax(k)), v => '$'+v)}</div>
+    <p class="soft">Green marks who’s ahead: the higher number, or for points lost, the lower one. Spending and cash aren’t marked.${kids.some(k => moneyGoal(k)) ? ' Savings goals: ' + kids.filter(k => moneyGoal(k)).map(k => { const g = moneyGoal(k); return `${KIDS[k].name}, ${esc(g.label || '$'+g.amount)} ($${g.amount}), ${g.pct}%`; }).join('; ') + '.' : ''}</p>`;
+  return `${pts}<h2>Games this month</h2>${compare}
     <p class="soft">Game time awarded is every minute given this month, from activities or directly. Played is time actually spent in games.</p>
     <h2>Month by month</h2>${loading ? '<p class="soft">Loading full history…</p>' : ''}
     ${hist ? `<div class="list stbl">${head('Month')}${hist}</div><p class="soft">Each kid’s column shows game time awarded that month, with their game score under it. The winner’s minutes are in green.</p>` : '<div class="empty">No game time or game scores yet.</div>'}
@@ -1308,7 +1327,7 @@ function parentView(){
   else if(ui.pt==='stats'){
     if(!KIDS[ui.sk] && ui.sk!=='both') ui.sk = Object.keys(KIDS)[0];
     body = `<h1>Stats</h1>${tabs('sk', [...Object.keys(KIDS).map(k => [k, KIDS[k].name]), ['both','Both kids']])}
-      ${ui.sk==='both' ? `<p class="soft">Game time and game scores side by side.</p>${prizeAsks()}${bothStats()}` : statsView(ui.sk)}`;
+      ${ui.sk==='both' ? `<p class="soft">Points, game time and game scores side by side.</p>${prizeAsks()}${bothStats()}` : statsView(ui.sk)}`;
   }
   else if(!ui.kid){   // Kids home: pick a kid; no balances on this screen
     const btn = k => { const n = waitingFor(k); return `<button class="kidbtn k-${k}" data-act="kid" data-id="${k}"><span class="dot"></span><span class="n">${KIDS[k].name}</span>${n?`<span class="cnt" aria-label="${n} waiting">${n}</span>`:''}<span class="chev">›</span></button>`; };
