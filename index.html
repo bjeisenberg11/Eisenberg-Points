@@ -151,6 +151,12 @@ body.adult .goalcard{border-radius:12px;box-shadow:0 0 0 1px var(--line)}
 .howto li b{display:block}
 .howto p{margin:4px 0 0}
 .stbl b.hi,.stbl b.lo{color:var(--plus)}
+/* section switch: underlined text tabs, a step below the kid switch */
+body.adult .tabs.sm{background:none;padding:0;gap:0;border-bottom:1px solid var(--line);border-radius:0;margin:14px 0 6px}
+body.adult .tabs.sm button{background:none;box-shadow:none;border-radius:0;padding:10px 4px 9px;font-size:15px;color:var(--soft);border-bottom:2.5px solid transparent;margin-bottom:-1px}
+body.adult .tabs.sm button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);background:none;box-shadow:none}
+body.adult .stbl .row{padding-top:9px;padding-bottom:9px}
+body.adult .stbl .row .sub{line-height:1.25}
 .half{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #pop{position:fixed;inset:0;background:rgba(35,28,79,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;overflow:hidden}
 #pop.open{display:flex}
@@ -378,7 +384,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.54';   // bump on every change so Check for update can see it
+const VERSION = '1.55';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -987,8 +993,8 @@ function ticket(kid, opts={}){
     ? `<button class="ticket k-${kid}" data-act="kid" data-id="${kid}" aria-pressed="${ui.kid===kid || ui.kid==='both'}">${inner}</button>`
     : `<div class="ticket k-${kid}">${inner}</div>`;
 }
-function tabs(key, items){
-  return `<div class="tabs" role="tablist">${items.map(([id,label]) => `<button role="tab" aria-selected="${ui[key]===id}" data-act="tab" data-key="${key}" data-id="${id}">${label}</button>`).join('')}</div>`;
+function tabs(key, items, size){
+  return `<div class="tabs${size ? ' '+size : ''}" role="tablist">${items.map(([id,label]) => `<button role="tab" aria-selected="${ui[key]===id}" data-act="tab" data-key="${key}" data-id="${id}">${label}</button>`).join('')}</div>`;
 }
 function historyList(kid, parent){
   const rows = logs[kid];
@@ -1155,17 +1161,19 @@ function statsView(kid){
   const bars = wk.map((w,i) => `<div class="wk"><div class="bars"><i class="e" style="height:${Math.round(w.e/mx*100)}%"></i><i class="l" style="height:${Math.round(w.l/mx*100)}%"></i></div><span>${i===7 ? 'Now' : (w.d.getMonth()+1)+'/'+w.d.getDate()}</span></div>`).join('');
   const list = (arr, none) => arr.length ? `<div class="list">${arr.slice(0,5).map(t => `<div class="row"><span class="emo">${esc(t.emoji||'')}</span><div class="grow"><div class="label">${esc(t.label)}</div><div class="sub">${t.n} ${t.n===1?'time':'times'}</div></div><span class="pts ${cls(t.pts)}">${signed(t.pts)}</span></div>`).join('')}</div>` : `<div class="empty">${none}</div>`;
   const since = r==='week' ? 'Since Sunday' : r==='month' ? 'Since the 1st' : (rows.length ? 'Since '+new Date(Math.min(...rows.map(e => e.ts))).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}) : 'No history yet');
-  return `<h2>${KIDS[kid].name}’s stats</h2>
-    ${tabs('srange', [['week','This week'],['month','This month'],['all','All time']])}
-    ${loading ? '<p class="soft">Loading full history…</p>' : ''}
+  if(!['points','acts','games'].includes(ui.ks)) ui.ks = 'points';
+  const range = `${tabs('srange', [['week','This week'],['month','This month'],['all','All time']])}${loading ? '<p class="soft">Loading full history…</p>' : ''}`;
+  const pick = tabs('ks', [['points','Points'],['acts','Activities'],['games','Game time']], 'sm');
+  if(ui.ks==='acts') return `${pick}${range}
+    <h2>Top ways ${KIDS[kid].name} earned</h2>${list(s.up, 'No points earned in this period.')}
+    <h2>Points lost for</h2>${list(s.down, 'No points taken away in this period.')}`;
+  if(ui.ks==='games') return `${pick}${range}${gameSection(kid, rows, a, z, r)}`;
+  return `${pick}${range}
     <div class="stats"><div><b class="plus">${signed(s.earned)}</b><span>earned</span></div><div><b class="minus">${signed(-s.lost)}</b><span>lost</span></div><div><b class="${net>0?'plus':net<0?'minus':''}">${signed(net)}</b><span>net</span></div></div>
     <div class="stats"><div><b>${s.spent}</b><span>spent on prizes</span></div><div><b>$${s.cash}</b><span>cashed out</span></div><div><b>${bal(kid)}</b><span>balance now</span></div></div>
     <p class="soft">${since}. ${s.prizes} ${s.prizes===1?'prize':'prizes'}${s.cashN ? `, ${s.cashN} cash-${s.cashN===1?'out':'outs'}` : ''}. Earned points on ${s.days.size} of ${days} ${days===1?'day':'days'}${s.bonus ? `, ${signed(s.bonus)} from streak bonuses` : ''}.${p ? ` ${prevName[0].toUpperCase()+prevName.slice(1)}: ${signed(p.earned)} earned, ${signed(-p.lost)} lost, ${p.spent} spent.` : ''}${g ? ` Saving for ${esc(g.emoji)} ${esc(g.label)} (${Math.max(available(kid),0)} of ${g.cost}).` : ''}</p>
     <h2>Last 8 weeks</h2><div class="wkchart" role="img" aria-label="Points earned and lost each week for the last 8 weeks">${bars}</div>
-    <p class="soft legend"><i class="e"></i>Earned <i class="l"></i>Lost</p>
-    ${gameSection(kid, rows, a, z, r)}
-    <h2>Top ways ${KIDS[kid].name} earned</h2>${list(s.up, 'No points earned in this period.')}
-    <h2>Points lost for</h2>${list(s.down, 'No points taken away in this period.')}`;
+    <p class="soft legend"><i class="e"></i>Earned <i class="l"></i>Lost</p>`;
 }
 function bothStats(){
   const kids = Object.keys(KIDS), mk = monthKey();
@@ -1213,16 +1221,19 @@ function bothStats(){
       ${plainRow('Cashed out', '', kids.map(k => ps[k].cash), v => '$'+v)}
       ${plainRow('Cash-out value now', `${cashRate()} pts = $1`, kids.map(k => cashMax(k)), v => '$'+v)}</div>
     <p class="soft">Green marks who’s ahead: the higher number, or for points lost, the lower one. Spending and cash aren’t marked.${kids.some(k => moneyGoal(k)) ? ' Savings goals: ' + kids.filter(k => moneyGoal(k)).map(k => { const g = moneyGoal(k); return `${KIDS[k].name}, ${esc(g.label || '$'+g.amount)} ($${g.amount}), ${g.pct}%`; }).join('; ') + '.' : ''}</p>`;
-  return `${pts}<h2>Games this month</h2>${compare}
+  if(!['points','games','months','log'].includes(ui.bs)) ui.bs = 'points';
+  const pick = tabs('bs', [['points','Points'],['games','Games'],['months','By month'],['log','Game log']], 'sm');
+  if(ui.bs==='points') return pick + pts.replace('<h2>Points</h2>', '');
+  if(ui.bs==='games') return `${pick}<h2>${monthName(mk)}</h2>${compare}
     <p class="soft">Game time awarded is every minute given this month, from activities or directly. Played is time actually spent in games.</p>
-    <h2>Month by month</h2>${loading ? '<p class="soft">Loading full history…</p>' : ''}
-    ${hist ? `<div class="list stbl">${head('Month')}${hist}</div><p class="soft">Each kid’s column shows game time awarded that month, with their game score under it. The winner’s minutes are in green.</p>` : '<div class="empty">No game time or game scores yet.</div>'}
-    <h2>${monthName(mk)} high scores</h2>
+    <h2>High scores</h2>
     <p class="soft hint">Each game’s best this month earns game points (pts): its percent of par, up to ${PCT_CAP}. The game points are added. Highest total at month end wins ${PRIZE_PTS} points; a tie splits it.</p>
-    ${scoreTable(mk)}
-    <h2>Game log</h2><p class="soft hint">Every game the kids play. Only finished games (out of lives) count, and only a kid’s best score in each game each month goes toward the total.</p>
+    ${scoreTable(mk)}`;
+  if(ui.bs==='log') return `${pick}<p class="soft hint">Every game the kids play. Only finished games (out of lives) count, and only a kid’s best score in each game each month goes toward the total.</p>
     ${gameLogList()}
     <h2>All-time best</h2><div class="list">${GAMES.map(g => `<div class="row"><span class="grow label">${g.name}</span><span class="sub">${esc(scoreLine(g.id))}</span></div>`).join('')}</div>`;
+  return `${pick}${loading ? '<p class="soft">Loading full history…</p>' : ''}
+    ${hist ? `<div class="list stbl">${head('Month')}${hist}</div><p class="soft">Each kid’s column shows game time awarded that month, with their game score under it. The winner’s minutes are in green.</p>` : '<div class="empty">No game time or game scores yet.</div>'}`;
 }
 function gameSection(kid, rows, a, z, r){
   const s = gameStats(kid, rows, a, z), name = id => (GAMES.find(g => g.id===id) || {name:id}).name;
@@ -1327,7 +1338,7 @@ function parentView(){
   else if(ui.pt==='stats'){
     if(!KIDS[ui.sk] && ui.sk!=='both') ui.sk = Object.keys(KIDS)[0];
     body = `<h1>Stats</h1>${tabs('sk', [...Object.keys(KIDS).map(k => [k, KIDS[k].name]), ['both','Both kids']])}
-      ${ui.sk==='both' ? `<p class="soft">Points, game time and game scores side by side.</p>${prizeAsks()}${bothStats()}` : statsView(ui.sk)}`;
+      ${ui.sk==='both' ? `${prizeAsks()}${bothStats()}` : statsView(ui.sk)}`;
   }
   else if(!ui.kid){   // Kids home: pick a kid; no balances on this screen
     const btn = k => { const n = waitingFor(k); return `<button class="kidbtn k-${k}" data-act="kid" data-id="${k}"><span class="dot"></span><span class="n">${KIDS[k].name}</span>${n?`<span class="cnt" aria-label="${n} waiting">${n}</span>`:''}<span class="chev">›</span></button>`; };
