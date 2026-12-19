@@ -6,7 +6,7 @@
 <title>Eisenberg Points</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Points">
-<meta name="theme-color" content="#EEEAFB">
+<meta name="theme-color" content="#FFF7F9">
 <meta name="color-scheme" content="light dark">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
@@ -15,8 +15,8 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#EEEAFB; --ink:#231C4F; --soft:#6A6391; --card:#fff; --line:#DDD6F3; --press:#F6F3FE; --track:#E3DEF7; --solid:#231C4F; --on-solid:#fff;
-  --gold:#FFC93C; --plus:#1A8F5C; --minus:#D9482B;
+  --bg:#FFF7F9; --ink:#3B2318; --soft:#94766C; --card:#fff; --line:#F6E3E9; --press:#FFF0F4; --track:#FDEAF0; --solid:#E8577F; --on-solid:#fff;
+  --gold:#F2A93B; --plus:#1A8F5C; --minus:#D9482B;
   --emmie:#D93A77; --dawson:#1677C9;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,6 +43,18 @@ p{margin:0 0 12px}
 .ticket .num{font-weight:700;font-size:76px;line-height:.95;letter-spacing:-1px;display:inline-block}
 .ticket .unit{font-weight:500;font-size:19px;margin-left:6px}
 .ticket .note{font-size:15px;margin-top:6px;opacity:.95}
+.ticket .hero{display:none}
+body:not(.adult) .ticket{flex-direction:column;align-items:center;text-align:center;background:none;color:var(--ink);padding:0 0 4px;-webkit-mask:none;mask:none}
+body:not(.adult) .ticket .hero{display:block;width:176px;height:auto;margin:-2px auto 0;-webkit-user-select:none;user-select:none}
+body:not(.adult) .ticket .main{padding:4px 12px 0;width:100%}
+body:not(.adult) .ticket .who{color:var(--kid);font-weight:700;font-size:19px;opacity:1}
+body:not(.adult) .ticket .num{font-size:72px;font-weight:800;letter-spacing:-2px}
+body:not(.adult) .ticket .unit{font-weight:700;font-size:19px}
+body:not(.adult) .ticket .note{color:var(--soft);opacity:1}
+body:not(.adult) .ticket .stub{display:none}
+body:not(.adult) .ticket .tbar{background:var(--track);max-width:280px;margin:10px auto 0}
+body:not(.adult) .ticket .tbar i{background:var(--kid)}
+body:not(.adult) .tabs{background:var(--track)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pair .ticket .main{padding:12px 10px 12px 24px}
 .pair .ticket .num{font-size:46px}
@@ -95,7 +107,7 @@ button.row:active{background:var(--press)}
 .foot.ver{font-size:15px;margin-top:22px}
 .foot.ver .link{padding:10px 8px}
 
-#sheet{position:fixed;inset:0;background:rgba(35,28,79,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
+#sheet{position:fixed;inset:0;background:rgba(42,22,12,.5);display:none;align-items:flex-end;justify-content:center;z-index:10}
 #sheet.open{display:flex}
 #sheet form{background:var(--card);width:100%;max-width:620px;border-radius:24px 24px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
 #sheet h3{margin:0 0 14px;font-size:22px;font-weight:600}
@@ -158,7 +170,7 @@ body.adult .tabs.sm button[aria-selected=true]{color:var(--ink);border-bottom-co
 body.adult .stbl .row{padding-top:9px;padding-bottom:9px}
 body.adult .stbl .row .sub{line-height:1.25}
 .half{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#pop{position:fixed;inset:0;background:rgba(35,28,79,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;overflow:hidden}
+#pop{position:fixed;inset:0;background:rgba(42,22,12,.62);display:none;align-items:center;justify-content:center;z-index:20;padding:20px;overflow:hidden}
 #pop.open{display:flex}
 #pop .card{background:var(--card);border-radius:26px;padding:24px 18px 18px;width:100%;max-width:420px;text-align:center;position:relative;z-index:1;max-height:90vh;overflow:auto}
 #pop .big{font-size:84px;font-weight:700;line-height:1}
@@ -184,7 +196,7 @@ body.adult .stbl .row .sub{line-height:1.25}
 .bothhead{margin-bottom:4px}
 
 /* ---------- parent theme: calmer, tighter, grown-up ---------- */
-body.adult{--bg:#F3F4F7;--ink:#1B2233;--soft:#69728A;--line:#E1E4EB;--card:#fff;--press:#F6F7FA;--track:#E6E8EE;--solid:#1B2233;--on-solid:#fff;--plus:#167A50;--minus:#C2412A;
+body.adult{--bg:#F6F5F4;--ink:#1F1A17;--soft:#76706B;--line:#E8E5E2;--card:#fff;--press:#FAFAF9;--track:#EEECEA;--solid:#1F1A17;--on-solid:#fff;--plus:#167A50;--minus:#C2412A;
   font-family:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;font-size:16px;line-height:1.45;font-variant-numeric:tabular-nums}
 body.adult h1{font-size:26px;font-weight:600;letter-spacing:-.01em;margin-top:2px}
 body.adult h2{font-size:13.5px;font-weight:600;color:var(--soft);margin:24px 0 8px}
@@ -204,7 +216,7 @@ body.adult .btn.small{min-height:34px;font-size:14px;padding:6px 12px}
 body.adult .btn.ghost{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 body.adult .tabs{background:var(--track);border-radius:10px;padding:3px;margin:20px 0 4px;gap:2px}
 body.adult .tabs button{border-radius:8px;padding:8px 4px;font-size:15px;color:var(--soft)}
-body.adult .tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(27,34,51,.14)}
+body.adult .tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(31,26,23,.14)}
 body.adult .ticket{-webkit-mask:none;mask:none;background:var(--card);color:var(--ink);border-radius:14px;box-shadow:0 0 0 1px var(--line),inset 3px 0 0 var(--kid)}
 body.adult .ticket .stub{display:none}
 body.adult .ticket .main{padding:16px 18px 16px 24px}
@@ -239,7 +251,7 @@ body.adult .tabs + p,body.adult .tabs + .gap + .list{margin-top:12px}
 body.adult .tabs{margin-top:14px}
 body.adult .stats div{border-radius:12px;box-shadow:0 0 0 1px var(--line)}
 body.adult .stats b{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
-body.adult #sheet{background:rgba(27,34,51,.45)}
+body.adult #sheet{background:rgba(31,26,23,.45)}
 body.adult #sheet form{border-radius:16px 16px 0 0}
 body.adult #sheet h3{font-size:20px;font-weight:650}
 body.adult .field input{border-radius:10px;border-width:1.5px;font-size:17px}
@@ -255,7 +267,7 @@ body.adult .top{margin-bottom:14px}
 .whopick .both{grid-column:1/-1;background:var(--solid)}
 .modeseg{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--track);border-radius:8px;padding:2px;margin:12px 0 10px}
 .modeseg button{padding:7px 4px;border-radius:6px;font-weight:500;color:var(--soft);font-size:14.5px}
-.modeseg button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(27,34,51,.14)}
+.modeseg button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(31,26,23,.14)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
 @media (min-width:560px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tile{background:var(--card);padding:11px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:56px;overflow-wrap:anywhere}
@@ -331,7 +343,7 @@ body.adult .ticket .note{font-size:13.5px;color:var(--soft);opacity:1;margin-top
 .race div{background:var(--kid);color:#fff;border-radius:16px;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline;opacity:.8}
 .race div.me{opacity:1;box-shadow:0 0 0 3px var(--gold)}
 .race b{font-size:26px;font-weight:700}
-.viewbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--solid);color:var(--on-solid);border-radius:14px;padding:9px 10px 9px 14px;margin:-4px 0 14px;font-weight:500;font-size:15px;line-height:1.3;box-shadow:0 4px 14px rgba(35,28,79,.25)}
+.viewbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--solid);color:var(--on-solid);border-radius:14px;padding:9px 10px 9px 14px;margin:-4px 0 14px;font-weight:500;font-size:15px;line-height:1.3;box-shadow:0 4px 14px rgba(42,22,12,.25)}
 .viewbar .btn{background:var(--gold);color:var(--ink);flex:none}
 .glog .dot{width:8px;height:8px;border-radius:50%;background:var(--kid);flex:none;align-self:center}
 .cashcard{background:var(--card);border-radius:18px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -341,21 +353,21 @@ body.adult .ticket .note{font-size:13.5px;color:var(--soft);opacity:1;margin-top
 
 /* ---------- dark mode: follows the phone or iPad setting ---------- */
 @media (prefers-color-scheme:dark){
-  :root{--bg:#141129;--ink:#EDEAFF;--soft:#A7A0CC;--card:#221E42;--line:#363061;--press:#2B2652;--track:#2B2652;--solid:#EDEAFF;--on-solid:#17132E;--plus:#4CCB8A;--minus:#FF6E5A;--emmie:#E0457F;--dawson:#2D88D6}
-  body.adult{--bg:#0F1117;--ink:#E7E9F0;--soft:#9199AD;--line:#2B303D;--card:#191C25;--press:#222632;--track:#232734;--solid:#E7E9F0;--on-solid:#0F1117;--plus:#45C985;--minus:#FF6E5A}
+  :root{--bg:#141414;--ink:#F5F2EF;--soft:#A39C97;--card:#1F1F1F;--line:#2E2C2A;--press:#272625;--track:#2A2326;--solid:#F06B92;--on-solid:#fff;--plus:#4CCB8A;--minus:#FF6E5A;--emmie:#E0457F;--dawson:#2D88D6}
+  body.adult{--bg:#101010;--ink:#EDEAE7;--soft:#9A948F;--line:#2A2826;--card:#1A1A1A;--press:#222;--track:#242424;--solid:#EDEAE7;--on-solid:#101010;--plus:#45C985;--minus:#FF6E5A}
   .banner.err{background:#3D1C16;color:#FFB5A3}
   body.adult .badge{background:#3B3012;color:#FFD166}
   body.adult .ask{box-shadow:0 0 0 1px var(--line),inset 3px 0 0 #E0A100}
-  .ask{color:#231C4F}
-  .ask .btn.ghost{color:#231C4F;box-shadow:inset 0 0 0 2px rgba(35,28,79,.35)}
+  .ask{color:#3B2318}
+  .ask .btn.ghost{color:#3B2318;box-shadow:inset 0 0 0 2px rgba(42,22,12,.35)}
   body.adult .ask{color:var(--ink)}
   body.adult .ask .btn.ghost{color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
   #sheet{background:rgba(0,0,0,.6)}
   #pop{background:rgba(0,0,0,.7)}
   .field input{color:var(--ink)}
-  .btn.gold{color:#231C4F}
-  .star[aria-pressed=true]{color:#FFC93C}
-  .gtime{background:#2F2964;color:#fff}
+  .btn.gold{color:#3B2318}
+  .star[aria-pressed=true]{color:#F2A93B}
+  .gtime{background:#2A2725;color:#fff}
   .gtime.none b{color:#fff}
   .ticket .stub{border-left-color:rgba(255,255,255,.45)}
   body.adult .ticket{box-shadow:0 0 0 1px var(--line),inset 3px 0 0 var(--kid)}
@@ -384,7 +396,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.55';   // bump on every change so Check for update can see it
+const VERSION = '1.56';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -846,7 +858,7 @@ function showNews(kid){
   const gsum = news.reduce((t,e) => t+(e.gsec||0), 0), onlyGame = news.every(e => e.type==='gametime');
   const title = onlyGame ? (gsum>0 ? 'You got game time!' : 'Game time taken away') : onlyPrize ? 'Prize approved!' : onlyNo ? 'Not this time' : net>0 ? 'You got points!' : net<0 ? 'You lost points' : 'Points update';
   const big = onlyGame ? '🎮' : onlyPrize ? '🎉' : onlyNo ? '' : signed(net);
-  const colors = ['#FFC93C','#D93A77','#1677C9','#1A8F5C','#fff'];
+  const colors = ['#F2A93B','#D93A77','#1677C9','#1A8F5C','#fff'];
   const conf = happy ? Array.from({length:36}, (_,i) => `<i class="conf" style="left:${Math.random()*100}%;background:${colors[i%5]};animation-delay:${(Math.random()*.8).toFixed(2)}s"></i>`).join('') : '';
   const p = $('#pop');
   p.innerHTML = `${conf}<div class="card" role="alertdialog" aria-label="${esc(title)}"><button type="button" class="xbtn" aria-label="Close">&times;</button>
@@ -986,7 +998,7 @@ function customSheet(kid, dir){
 /* ---------- views ---------- */
 function ticket(kid, opts={}){
   const b = bal(kid), bump = lastBal[kid]!==undefined && lastBal[kid]!==b, asks = opts.button ? waitingFor(kid) : 0;
-  const inner = `<div class="main"><div class="who">${esc(opts.title || KIDS[kid].name)}</div>
+  const inner = `<img class="hero" src="mascot.webp" alt="" draggable="false"><div class="main"><div class="who">${esc(opts.title || KIDS[kid].name)}</div>
     <div><span class="num${bump?' bump':''}">${b}</span><span class="unit">${Math.abs(b)===1?'point':'points'}</span></div>
     ${[...(opts.notes||[]), `Cash-out value: $${cashMax(kid)} (${cashRate()} pts = $1)`].map(n => `<div class="note">${esc(n)}</div>`).join('')}${opts.pct!=null?`<div class="tbar"><i style="width:${opts.pct}%"></i></div>`:''}${asks?`<span class="badge">${asks} waiting</span>`:''}</div><div class="stub" aria-hidden="true">${KIDS[kid].emoji}</div>`;
   return opts.button
@@ -1377,7 +1389,7 @@ function render(){
   const adult = isParent(r) && parentOK() && !viewing;
   document.body.classList.toggle('adult', adult);
   const dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-  document.querySelector('meta[name=theme-color]').content = dark ? (adult ? '#0F1117' : '#141129') : (adult ? '#F3F4F7' : '#EEEAFB');
+  document.querySelector('meta[name=theme-color]').content = dark ? (adult ? '#101010' : '#141414') : (adult ? '#F6F5F4' : '#FFF7F9');
   $('#app').innerHTML = html + (adult ? '' : `<div class="foot ver"><span class="soft">Version ${VERSION}</span><button class="link" data-act="update">Check for update</button></div>`);
   for(const k in KIDS) lastBal[k] = bal(k);
   const waiting = isParent(r) && main ? Object.keys(main.requests||{}).length + Object.keys(main.petitions||{}).length : 0;
