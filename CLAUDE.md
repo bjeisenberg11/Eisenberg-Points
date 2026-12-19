@@ -25,7 +25,7 @@ Its main selling point is simplicity. Don't add features, settings or screens th
 |---|---|
 | `index.html` | The app: all HTML, CSS and JS inline. This is what GitHub Pages serves. |
 | `games.js` | The arcade (four original canvas games), loaded on demand. Exposes `window.EPGames.open(opts)`. |
-| `icon.png` | Home-screen icon (Fudge on pink). |
+| `icon.png` | Home-screen icon (Fudge on white). |
 | `mascot.webp` | Fudge, the brownie mascot shown above each kid's points. Same artwork as Brownie Points. |
 | `*.png` (the rest) | Screenshots from past design reviews. Not referenced by the app. |
 | `docs/` | `handoff.md`, `roadmap.md`. |
