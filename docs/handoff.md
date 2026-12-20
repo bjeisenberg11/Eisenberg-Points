@@ -3,9 +3,10 @@
 _Rewrite this file at the end of every session. Keep it to what the next session needs: current state, anything half-done, known problems. Old detail belongs in git history, not here._
 
 **Last updated:** 2026-12-19
-**Live version:** 1.57
+**Live version:** 1.58
 
 ## Current state
+- v1.58: app icon is Fudge with a blue "Eisenberg" band at the bottom, so it is easy to tell apart from Brownie Points (plain Fudge on white).
 - v1.57: white app icon (owner disliked the pink one).
 - v1.56: Brownie Points look (owner's choice: look and colors only; name stays Eisenberg Points, points stay "points", no tours). Kid screens: near-white pink background, chocolate text, strawberry pink (#E8577F) as the main colour, and Fudge the brownie mascot (`mascot.webp`, the owner's own artwork, shared with bjeisenberg11/Brownie-Points) above each kid's points with the name in the kid's colour. Parent screens: plain neutral. Dark mode: neutral near-black. New icon.png (Fudge on pink).
 - Latest change (v1.55): Stats pages were too long to scroll, so they're split into sections with an underlined section switch under the kid switch. Per kid: Points / Activities / Game time. Both kids: Points / Games / By month / Game log. Ranges (week / month / all time) still apply where relevant.
