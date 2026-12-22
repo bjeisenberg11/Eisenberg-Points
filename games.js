@@ -15,12 +15,26 @@ try{ AU.muted = localStorage.getItem('ep_mute')==='1'; }catch(e){}
 const SILENCE = 'data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 /* Must run inside a tap. On iPhone and iPad, web sound is silenced by the ring/silent switch unless the page
    asks for the "playback" audio category, so ask for it; on older iOS a looping silent <audio> does the same job. */
+/* One shared sound engine for the whole app (arcade and Fudge Fleet use the same one: iPhone and iPad get
+   confused by several). If iOS leaves it stuck (after a phone call, another app's sound or spoken words), the
+   next tap throws it away and starts a fresh one. Returns the context, or null if sound isn't available. */
+function sharedAudio(){
+  const A = window.AudioContext || window.webkitAudioContext; if(!A) return null;
+  let c = window.__epAC;
+  if(c && (c.state==='closed' || (c.state!=='running' && window.__epACstuck))){ try{ c.close(); }catch(e){} c = null; }
+  if(!c){ c = window.__epAC = new A(); window.__epACstuck = false; }
+  if(c.state !== 'running'){
+    const r = c.resume(); if(r && r.then) r.then(() => { window.__epACstuck = false; }, () => { window.__epACstuck = true; });
+    setTimeout(() => { if(c.state !== 'running') window.__epACstuck = true; }, 500);
+  }
+  return c;
+}
 function auInit(){
   try{
     if(navigator.audioSession){ try{ navigator.audioSession.type = 'playback'; }catch(e){} }
-    if(!AU.ctx){ const A = window.AudioContext || window.webkitAudioContext; if(!A) return; AU.ctx = new A(); AU.out = AU.ctx.createGain(); AU.out.gain.value = 2.4; AU.out.connect(AU.ctx.destination); }
-    if(AU.ctx.state !== 'running'){ const r = AU.ctx.resume(); if(r && r.catch) r.catch(() => {}); }
-    if(!AU.unlocked && AU.ctx.state === 'running'){ const b = AU.ctx.createBuffer(1, 1, 22050), src = AU.ctx.createBufferSource(); src.buffer = b; src.connect(AU.ctx.destination); src.start(0); AU.unlocked = true; }
+    const ctx = sharedAudio(); if(!ctx) return;
+    if(AU.ctx !== ctx){ AU.ctx = ctx; AU.out = ctx.createGain(); AU.out.gain.value = 2.4; AU.out.connect(ctx.destination); AU.unlocked = false; noiseBuf = null; MUS.t = null; }
+    if(!AU.unlocked){ const b = AU.ctx.createBuffer(1, 1, 22050), src = AU.ctx.createBufferSource(); src.buffer = b; src.connect(AU.ctx.destination); src.start(0); AU.unlocked = true; }
     if(!navigator.audioSession && !AU.muted){
       if(!AU.el){ AU.el = new Audio(SILENCE); AU.el.loop = true; AU.el.setAttribute('playsinline',''); }
       const pr = AU.el.play(); if(pr && pr.catch) pr.catch(() => {});

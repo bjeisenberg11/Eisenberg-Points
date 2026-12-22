@@ -61,12 +61,25 @@ const sunkShips = (ships, shots) => Object.keys(ships||{}).filter(k => ships[k].
    device's own voice ("Hit!", "Miss", "You sank Dad's Little Bite!"). Shares the arcade's sound on/off setting. */
 const AU = {ctx:null, muted:false, nb:null};
 try{ AU.muted = localStorage.getItem('ep_mute')==='1'; }catch(e){}
+/* One shared sound engine for the whole app (arcade and Fudge Fleet use the same one: iPhone and iPad get
+   confused by several). If iOS leaves it stuck (after a phone call, another app's sound or spoken words), the
+   next tap throws it away and starts a fresh one. Returns the context, or null if sound isn't available. */
+function sharedAudio(){
+  const A = window.AudioContext || window.webkitAudioContext; if(!A) return null;
+  let c = window.__epAC;
+  if(c && (c.state==='closed' || (c.state!=='running' && window.__epACstuck))){ try{ c.close(); }catch(e){} c = null; }
+  if(!c){ c = window.__epAC = new A(); window.__epACstuck = false; }
+  if(c.state !== 'running'){
+    const r = c.resume(); if(r && r.then) r.then(() => { window.__epACstuck = false; }, () => { window.__epACstuck = true; });
+    setTimeout(() => { if(c.state !== 'running') window.__epACstuck = true; }, 500);
+  }
+  return c;
+}
 function auInit(){   /* call inside a tap: unlocks sound and speech on iPhone and iPad */
   try{
     if(navigator.audioSession){ try{ navigator.audioSession.type = 'playback'; }catch(e){} }
-    if(!AU.ctx){ const A = window.AudioContext || window.webkitAudioContext; if(!A) return; AU.ctx = new A(); AU.out = AU.ctx.createGain(); AU.out.gain.value = 1.6; AU.out.connect(AU.ctx.destination); }
-    if(AU.ctx.state !== 'running') AU.ctx.resume();
-    if(!AU.spoke && window.speechSynthesis){ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); AU.spoke = true; }
+    const ctx = sharedAudio(); if(!ctx) return;
+    if(AU.ctx !== ctx){ AU.ctx = ctx; AU.out = ctx.createGain(); AU.out.gain.value = 1.6; AU.out.connect(ctx.destination); AU.nb = null; }
   }catch(e){}
 }
 function osc(type, f0, f1, t, d, vol){
@@ -81,7 +94,7 @@ function hiss(t, d, vol, type, f0, f1){
 }
 function say(text, delay){
   if(AU.muted || !window.speechSynthesis) return;
-  setTimeout(() => { try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; u.pitch = 1.15; speechSynthesis.speak(u); }catch(e){} }, (delay||0)*1000);
+  setTimeout(() => { try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; u.pitch = 1.15; u.onend = u.onerror = () => { const c = window.__epAC; if(c && c.state!=='running'){ const r = c.resume(); if(r && r.catch) r.catch(() => {}); } }; speechSynthesis.speak(u); }catch(e){} }, (delay||0)*1000);
 }
 const SND = {
   shot(kind){   /* kind: 'miss' | 'hit' | 'sunk' */
@@ -186,7 +199,7 @@ function open(opts){
   root.innerHTML = `<div class="bs-bar"><button class="bs-x" type="button" aria-label="Close">✕</button><div class="bs-t">Fudge Fleet</div><button class="bs-snd" type="button"></button></div><div class="bs-body"></div>`;
   document.body.appendChild(root);
   const body = root.querySelector('.bs-body'), me = opts.me;
-  let promoting = false, id = opts.battle || null, d = null, unsub = null, closed = false, note = '', spendT = 0, lastSeenShot = '', placing = null, busy = false;
+  let promoting = false, id = opts.battle || null, d = null, unsub = null, closed = false, note = '', spendT = 0, lastSeenShot = '', heardShot = '', placing = null, busy = false;
   const S = () => sideOf(d, me.who);
   const sndB = root.querySelector('.bs-snd'), paintSnd = () => { sndB.textContent = AU.muted ? '🔇' : '🔊'; sndB.setAttribute('aria-label', AU.muted ? 'Sound off' : 'Sound on'); };
   paintSnd();
@@ -223,20 +236,24 @@ function open(opts){
       const key = l ? l.by + ':' + l.idx : '';
       if(!primed){ primed = true; lastSeenShot = key; }   /* opening a game already going: don't replay the last shot */
       if(key && key!==lastSeenShot){
+        const heard = l.by===s && heardShot===key;   /* already announced in the tap */
         lastSeenShot = key;
         const mine = l.by===s, oppName = d[other(s)].name;
         note = mine ? (l.sunk ? `You sank ${oppName}’s ${l.sunk}!` : l.hit ? 'Hit! 💥' : 'Miss.')
                     : (l.sunk ? `${oppName} sank your ${l.sunk}.` : l.hit ? `${oppName} hit your ship!` : `${oppName} missed.`);
         if(navigator.vibrate && !mine && l.hit) try{ navigator.vibrate(120); }catch(e){}
-        SND.shot(l.sunk ? 'sunk' : l.hit ? 'hit' : 'miss');
-        const done = d.status==='done';
-        say(done ? (d.winner===s ? `You sank ${oppName}’s ${l.sunk}! You win!` : `${oppName} sank your ${l.sunk}. ${oppName} wins.`)
-                 : mine ? (l.sunk ? `You sank ${oppName}’s ${l.sunk}!` : l.hit ? 'Hit!' : 'Miss.')
-                        : (l.sunk ? `${oppName} sank your ${l.sunk}!` : l.hit ? `${oppName} hit your ship!` : `${oppName} missed.`), .75);
-        if(done) setTimeout(() => SND.end(d.winner===s), 1700);
+        if(!heard) announce(mine, l, d.status==='done' && d.winner===s, d.status==='done', oppName);
       }
     }
     render();
+  }
+  /* sound + spoken result of a shot; your own shots are announced right in the tap (iOS only lets speech start from a tap) */
+  function announce(mine, l, won, done, oppName){
+    SND.shot(l.sunk ? 'sunk' : l.hit ? 'hit' : 'miss');
+    say(done ? (won ? `You sank ${oppName}’s ${l.sunk}! You win!` : `${oppName} sank your ${l.sunk}. ${oppName} wins.`)
+             : mine ? (l.sunk ? `You sank ${oppName}’s ${l.sunk}!` : l.hit ? 'Hit!' : 'Miss.')
+                    : (l.sunk ? `${oppName} sank your ${l.sunk}!` : l.hit ? `${oppName} hit your ship!` : `${oppName} missed.`), .75);
+    if(done) setTimeout(() => SND.end(won), 1700);
   }
   function paint(html, cls){ body.className = 'bs-body' + (cls ? ' '+cls : ''); body.innerHTML = html; }
 
@@ -361,6 +378,7 @@ function open(opts){
     const won = sunkShips(ships, shots2).length === Object.keys(ships).length;
     const upd = {['shots.'+s+'.'+idx]:Date.now(), last:{by:s, idx, hit:!!hitShip, sunk}, turn: o, updated:Date.now()};
     busy = true; c.classList.add(hitShip ? 'hit' : 'miss');
+    auInit(); heardShot = s + ':' + idx; announce(true, {hit:!!hitShip, sunk}, won, won, d[o].name);
     try{
       if(won){
         upd.status = 'done'; upd.winner = s;
