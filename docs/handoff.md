@@ -3,9 +3,10 @@
 _Rewrite this file at the end of every session. Keep it to what the next session needs: current state, anything half-done, known problems. Old detail belongs in git history, not here._
 
 **Last updated:** 2026-12-22
-**Live version:** 1.59
+**Live version:** 1.60
 
 ## Current state
+- v1.60: two-player Battleship on separate devices (`battle.js`, same file as Brownie Points). Data in `family/main/battles/<id>`. Kids need game time and it counts down while playing; winning kid gets 3 points. Parents play from Settings › Games › Play Battleship; invites show as a banner on the other device. Can be switched off in Games kids can play. Fudge Flight par raised to 300.
 - v1.59: new game Fudge Flight (id 'flap', tap to flap, par 150; games.js pad type 'tap'). Settings › Games › Games kids can play lets parents switch games off (`main.gamesOff`, `kidGames()`): hidden from the kids and left out of the monthly game score; parents can still test all. Same change as Brownie Points 1.11.
 - v1.58: app icon is Fudge with a blue "Eisenberg" band at the bottom, so it is easy to tell apart from Brownie Points (plain Fudge on white).
 - v1.57: white app icon (owner disliked the pink one).

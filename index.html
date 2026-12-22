@@ -400,7 +400,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.59';   // bump on every change so Check for update can see it
+const VERSION = '1.60';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -432,6 +432,12 @@ async function firebaseStore(cfg){
     subLog(kid,cb,err){ fs.onSnapshot(fs.query(logCol(kid), fs.orderBy('ts','desc'), fs.limit(300)), s => cb(s.docs.map(d => ({id:d.id, ...d.data()}))), err); },
     subGames(kid,cb){ fs.onSnapshot(fs.query(fs.collection(db,'family','main','games_'+kid), fs.orderBy('ts','desc'), fs.limit(60)), s => cb(s.docs.map(d => ({id:d.id, ...d.data()}))), () => {}); },
     addGame(kid, entry){ return fs.addDoc(fs.collection(db,'family','main','games_'+kid), entry); },
+    battle: {
+      create: (id, data) => fs.setDoc(fs.doc(db,'family','main','battles',id), data),
+      update: (id, f) => fs.updateDoc(fs.doc(db,'family','main','battles',id), f),
+      sub: (id, cb) => fs.onSnapshot(fs.doc(db,'family','main','battles',id), x => cb(x.exists() ? {id:x.id, ...x.data()} : null), () => cb(null)),
+      subActive: cb => fs.onSnapshot(fs.query(fs.collection(db,'family','main','battles'), fs.where('status','in',['invite','setup','play'])), q => cb(q.docs.map(x => ({id:x.id, ...x.data()}))), () => {})
+    },
     async allLog(kid){ const s = await fs.getDocs(fs.query(logCol(kid), fs.orderBy('ts','desc'))); return s.docs.map(d => ({id:d.id, ...d.data()})); },
     async allGames(kid){ const s = await fs.getDocs(fs.query(fs.collection(db,'family','main','games_'+kid), fs.orderBy('ts','desc'))); return s.docs.map(d => ({id:d.id, ...d.data()})); },
     seed(obj){ return fs.setDoc(mainRef, obj, {merge:true}); },
@@ -517,7 +523,7 @@ const GAMES = [
   {id:'hopper', name:'Road Hopper', emoji:'🐥', blurb:'Cross the road and ride the logs.', par:2000},
   {id:'chase', name:'Cheese Chase', emoji:'🐭', blurb:'Eat the crumbs and dodge the cats in the maze.', par:2500},
   {id:'blocks', name:'Block Drop', emoji:'🧩', blurb:'Turn and stack falling blocks to clear rows.', par:4000},
-  {id:'flap', name:'Fudge Flight', emoji:'🍫', blurb:'Tap to flap Fudge through the gaps.', par:150}
+  {id:'flap', name:'Fudge Flight', emoji:'🍫', blurb:'Tap to flap Fudge through the gaps.', par:300}
 ];
 /* Which games kids can play: parents switch games off in Settings › Games (main.gamesOff = {id:true}). */
 const kidGames = () => GAMES.filter(g => !(main && main.gamesOff && main.gamesOff[g.id]));
@@ -594,6 +600,41 @@ function loadGames(){
   if(window.EPGames) return Promise.resolve();
   return gamesLoading = gamesLoading || new Promise((res,rej) => { const sc = document.createElement('script'); sc.src = 'games.js?v='+VERSION; sc.onload = res; sc.onerror = () => { gamesLoading = null; sc.remove(); rej(); }; document.head.appendChild(sc); });
 }
+/* ---------- Battleship: two players on their own devices (battle.js) ---------- */
+const BS_PTS = 3;   /* points for a kid who wins */
+const bsOn = () => !(main && main.gamesOff && main.gamesOff.battleship);
+let bsLoading = null, bsWatch = null;
+function loadBattle(){
+  if(window.EPBattle) return Promise.resolve();
+  return bsLoading = bsLoading || new Promise((res,rej) => { const sc = document.createElement('script'); sc.src = 'battle.js?v='+VERSION; sc.onload = res; sc.onerror = () => { bsLoading = null; sc.remove(); rej(); }; document.head.appendChild(sc); });
+}
+const bsPeople = () => [...Object.entries(KIDS).map(([who,k]) => ({who, name:k.name, emoji:k.emoji, kid:true})), ...Object.entries(PARENTS).map(([who,p]) => ({who, name:p.name, emoji:p.emoji, kid:false}))];
+function bsMe(){ const r = role(), p = KIDS[r] || PARENTS[r]; return p ? {who:r, name:p.name} : null; }
+function openBattle(battle){
+  const me = bsMe(); if(!me) return;
+  if(!store || !store.battle) return toast('Battleship needs sync to be connected.');
+  const kid = !!KIDS[me.who];
+  let pending = 0;
+  const bank = () => (main && main.gameTime && main.gameTime[me.who]) || 0;
+  const flush = () => { const n = Math.floor(pending); if(n<1) return; pending -= n; main.gameTime[me.who] = bank()-n; run(store.apply({set:{['gameTime.'+me.who]:INC(-n)}})); };
+  loadBattle().then(() => window.EPBattle.open({ me, people: bsPeople(), api: store.battle, battle,
+    canStart: () => !bsOn() ? 'Battleship is turned off.' : kid && gameSecs(me.who) <= 0 ? 'You need game time to play. Earn some from the Earn list.' : '',
+    time: kid ? { left: () => Math.max(0, bank()-pending), spend: sec => { if(bank()-pending <= 0) return; pending += sec; if(pending >= 15) flush(); }, flush } : null,
+    onWin: oppName => {
+      if(!kid) return 0;
+      run(store.apply({set:{['balances.'+me.who]:INC(BS_PTS)}, addLog:[{kid:me.who, id:uid(), entry:{pts:BS_PTS, label:`Won Battleship against ${oppName}`, emoji:'⚓', by:'game', ts:Date.now(), type:'bonus'}}]}));
+      return BS_PTS;
+    },
+    onClose: () => render()
+  })).catch(() => toast('Couldn\u2019t load Battleship. Check the connection and try again.'));
+}
+function bsStartWatch(){
+  if(bsWatch || !store || !store.battle || !main) return;
+  bsWatch = true;
+  loadBattle().then(() => { bsWatch = window.EPBattle.watch({ me: () => role(), api: store.battle, onOpen: id => openBattle(id),
+    allowed: () => bsOn() && !!bsMe() }); }).catch(() => { bsWatch = null; });
+}
+
 function playGame(game, test){
   const kid = role(); let pending = 0, used = 0;   /* used: seconds of game time spent on the current game, saved with its log entry */
   const bank = () => (main && main.gameTime && main.gameTime[kid]) || 0;
@@ -1069,6 +1110,7 @@ function kidView(kid){
     body = `<h2>Games</h2><div class="gtime${secs?'':' none'}"><b>${secs ? fmtGame(secs) : 'No game time'}</b><span>${secs ? 'of game time to play' : 'Earn some from the Earn list. Look for the 🎮.'}</span></div>
       <div class="list">${kidGames().map(g => `<div class="row"><span class="emo">${g.emoji}</span><div class="grow"><div class="label">${g.name}</div><div class="sub">${gameBlurb(g)}</div><div class="sub">${monthBest(monthKey(),g.id,kid) ? `Your best this month: ${monthBest(monthKey(),g.id,kid).toLocaleString()}, worth ${gamePct(g,monthBest(monthKey(),g.id,kid))} toward your game score` : `No score yet this month. Score ${g.par.toLocaleString()} to get 100.`}</div>${dadBest(monthKey(),g.id) ? `<div class="sub dadline">${beatDad(monthKey(),g.id,kid) ? `🏅 You beat Dad\u2019s ${dadBest(monthKey(),g.id).toLocaleString()} this month!` : `Dad\u2019s best this month: ${dadBest(monthKey(),g.id).toLocaleString()}. Beat it for +${BEAT_PTS} points!`}</div>` : ''}</div>
         ${secs ? `<button class="btn gold small" data-act="play" data-id="${g.id}">Play</button>` : ''}</div>`).join('') || '<div class="empty">No games are turned on right now.</div>'}</div>
+      ${bsOn() ? `<h2>Two players</h2><div class="list"><div class="row"><span class="emo">⚓</span><div class="grow"><div class="label">Battleship</div><div class="sub">Play your brother, sister, mom or dad on their own device. Win and get ${BS_PTS} points.</div></div>${secs ? '<button class="btn gold small" data-act="battle">Play</button>' : ''}</div></div>` : ''}
       <h2>${monthName(monthKey())} game score</h2>
       <div class="race">${Object.keys(KIDS).map(k => `<div class="k-${k}${k===kid?' me':''}"><span>${KIDS[k].name}</span><b>${monthTotal(monthKey(),k)}</b></div>`).join('')}</div>
       <details class="howto"${ui.howto===false ? '' : ' open'} ontoggle="ui.howto=this.open"><summary>How games and points work</summary>
@@ -1337,7 +1379,8 @@ function settingsView(){
     <h2>Rewards</h2><div class="list">${row('data-act="cashrate"', 'Cash-out rate', 'Kids can trade points for dollars', `${cashRate()} pts = $1`)}</div>
     <p class="soft hint">Activities and prizes are edited where you use them: tap Edit next to Quick award or Prizes on the Kids tab.</p>
     <h2>Games</h2><div class="list">
-      ${row('data-act="gamesel"', 'Games kids can play', 'Choose which games show up for the kids', kidGames().length===GAMES.length ? 'All' : kidGames().length+' of '+GAMES.length)}
+      ${bsOn() ? row('data-act="battle"', 'Play Battleship', 'Challenge a kid or the other parent on their device', null) : ''}
+      ${row('data-act="gamesel"', 'Games kids can play', 'Choose which games show up for the kids', kidGames().length===GAMES.length && bsOn() ? 'All' : (kidGames().length + (bsOn()?1:0))+' of '+(GAMES.length+1))}
       ${row('data-act="setup" data-id="gtime"', 'Game time', gt.length ? `${gt.length} ${gt.length===1 ? 'activity gives' : 'activities give'} game time` : 'No activities give game time yet')}
       ${row('data-act="setup" data-id="tests"', role()==='dad' ? 'Play or test a game' : 'Test a game', role()==='dad' ? (dadOn() ? 'Set this month’s scores for the kids to beat' : 'Scores to beat start December 1') : `${GAMES.length} games, no timer, scores not saved`)}</div>
     <h2>Account</h2><div class="list">
@@ -1350,12 +1393,12 @@ function settingsView(){
 function gameSelSheet(){
   const off = (main && main.gamesOff) || {};
   openSheet(`<h3>Games kids can play</h3><p class="soft">Turned-off games don’t show up for the kids and don’t count toward the monthly game score. You can still test every game.</p>
-    <div class="list checks">${GAMES.map(g => `<label><input type="checkbox" name="g_${g.id}"${off[g.id] ? '' : ' checked'}><span class="emo">${g.emoji}</span><span class="grow">${g.name}</span></label>`).join('')}</div>
+    <div class="list checks">${[...GAMES, {id:'battleship', emoji:'⚓', name:'Battleship (2 players)'}].map(g => `<label><input type="checkbox" name="g_${g.id}"${off[g.id] ? '' : ' checked'}><span class="emo">${g.emoji}</span><span class="grow">${g.name}</span></label>`).join('')}</div>
     <div class="msg"></div>
     <div class="acts2"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Save</button></div>`,
     f => {
       const set = {}; let on = 0;
-      for(const g of GAMES){ const c = f['g_'+g.id].checked; if(c) on++; if(c && off[g.id]) set['gamesOff.'+g.id] = DEL; if(!c && !off[g.id]) set['gamesOff.'+g.id] = true; }
+      for(const g of [...GAMES, {id:'battleship'}]){ const c = f['g_'+g.id].checked; if(c) on++; if(c && off[g.id]) set['gamesOff.'+g.id] = DEL; if(!c && !off[g.id]) set['gamesOff.'+g.id] = true; }
       if(!on){ f.querySelector('.msg').textContent = 'Leave at least one game on.'; return false; }
       if(Object.keys(set).length){ run(store.apply({set})); toast('Saved.'); }
     });
@@ -1413,6 +1456,7 @@ function render(){
   document.querySelector('meta[name=theme-color]').content = dark ? (adult ? '#101010' : '#141414') : (adult ? '#F6F5F4' : '#FFF7F9');
   $('#app').innerHTML = html + (adult ? '' : `<div class="foot ver"><span class="soft">Version ${VERSION}</span><button class="link" data-act="update">Check for update</button></div>`);
   for(const k in KIDS) lastBal[k] = bal(k);
+  bsStartWatch();
   const waiting = isParent(r) && main ? Object.keys(main.requests||{}).length + Object.keys(main.petitions||{}).length : 0;
   document.title = (waiting ? `(${waiting}) ` : '') + 'Eisenberg Points';
 }
@@ -1458,6 +1502,7 @@ document.addEventListener('click', e => {
     else if(act==='mgoal') moneyGoalSheet(r);
     else if(act==='cancel') cancelRequest(id);
     else if(act==='play'){ if(gameSecs(r)>0 && kidGames().some(g => g.id===id)) playGame(id, false); }
+    else if(act==='battle'){ openBattle(); }
     else if(act==='unpetition') cancelPetition(id);
     else if(act==='petition'){
       const x = id && main.behaviors && main.behaviors[id];
@@ -1482,6 +1527,7 @@ document.addEventListener('click', e => {
     else if(act==='add') itemSheet(kind, null, b.dataset.neg==='1');
     else if(act==='cashrate') cashRateSheet();
     else if(act==='gamesel') gameSelSheet();
+    else if(act==='battle') openBattle();
     else if(act==='newpin') pinSheet('create', async h => { await store.apply({set:{pinHash:h}}); ls.set('ep_pin', h); toast('PIN changed. Mom and Dad both need the new one.'); });
   }
 });
