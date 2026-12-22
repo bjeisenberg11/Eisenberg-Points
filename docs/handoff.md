@@ -3,9 +3,10 @@
 _Rewrite this file at the end of every session. Keep it to what the next session needs: current state, anything half-done, known problems. Old detail belongs in git history, not here._
 
 **Last updated:** 2026-12-22
-**Live version:** 1.63
+**Live version:** 1.64
 
 ## Current state
+- v1.64: Fudge Dash smoother and fairer. Smoother: drawing is interpolated between 60 Hz physics steps (loop now calls `g.draw(c, alpha)`; other games ignore it), and live canvas glow (shadowBlur) was replaced with pre-drawn spike sprites and cheap translucent strokes. Fairer: floatier jump (G .55, JV 7.2, pad 9.6), rings easier to catch, stairs steps wider, the pad pattern and two others reworked, at least 3 tiles between patterns. Checked with a script that tries every pattern pair at each speed and requires a 6-frame (100 ms) timing window for every jump: all pass (before, 6 patterns failed it and one was impossible). Test hook `g._sim.build(seq, speed)`.
 - v1.63: new game **Fudge Dash** (id 'dash', par 300; Geometry Dash-style runner with an original electro track) and Fudge Fleet manual ship placement, sounds and spoken callouts. Same games.js/battle.js as Brownie Points 1.15 (games.js differs only in line 1).
 - v1.62: Fudge Fleet ships redrawn as white boats carrying brownies (owner said the faced brownie squares looked like poop). Winning kid now gets 1 point (BS_PTS 1). Same battle.js as Brownie Points 1.14.
 - v1.61: Battleship renamed **Fudge Fleet** (owner asked). Brownie ships in Fudge's style (rows of square brownies, Fudge face on the front; Mega Brownie 4, Fudge Cruiser 3, Choco Sub 3, Little Bite 2). Landscape: boards side by side, fits a phone without scrolling. Same battle.js as Brownie Points 1.13. Ids unchanged (`battleship`, `battles/`).

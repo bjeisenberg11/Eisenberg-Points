@@ -399,7 +399,7 @@ function flap(fx){
    a second jump in the air. The course is built from short hand-made patterns. Pattern spacing grows with
    speed, so a pattern always needs the same timing; later tiers unlock harder patterns. */
 function dash(fx){
-  const T = 16, GY = 236, PX = 34, S = 14, Z = 1.35, GYS = 252, VW = W/Z, G = .62, JV = 7.6, PADV = 10.2, BASE = 2.6;
+  const T = 16, GY = 236, PX = 34, S = 14, Z = 1.35, GYS = 252, VW = W/Z, G = .55, JV = 7.2, PADV = 9.6, BASE = 2.6;
   /* pattern items, in tiles: s = spike run (n wide, sitting h tiles up), b = block (w wide, h tall), p = pad, o = ring (y tiles up) */
   const PAT = [
     {tier:0, w:3, it:[{t:'s',x:0,n:1}]},
@@ -408,14 +408,14 @@ function dash(fx){
     {tier:0, w:7, it:[{t:'s',x:0,n:1},{t:'s',x:5,n:1}]},
     {tier:0, w:5, it:[{t:'b',x:0,w:3,h:1},{t:'s',x:3,n:1}]},
     {tier:1, w:5, it:[{t:'s',x:0,n:3}]},
-    {tier:1, w:6, it:[{t:'b',x:0,w:2,h:1},{t:'b',x:2,w:2,h:2}]},
+    {tier:1, w:7, it:[{t:'b',x:0,w:3,h:1},{t:'b',x:3,w:3,h:2}]},
     {tier:1, w:7, it:[{t:'b',x:0,w:2,h:1},{t:'s',x:2,n:2},{t:'b',x:4,w:2,h:1}]},
     {tier:1, w:7, it:[{t:'p',x:0},{t:'s',x:2,n:3}]},
     {tier:1, w:6, it:[{t:'b',x:0,w:5,h:1},{t:'s',x:3,n:1,h:1}]},
     {tier:2, w:9, it:[{t:'s',x:1,n:5},{t:'o',x:3.4,y:2.6}]},
-    {tier:2, w:10, it:[{t:'b',x:0,w:2,h:1},{t:'b',x:2,w:2,h:2},{t:'b',x:4,w:2,h:3},{t:'s',x:6,n:2}]},
-    {tier:2, w:8, it:[{t:'s',x:0,n:2},{t:'b',x:4,w:3,h:1},{t:'s',x:7,n:1}]},
-    {tier:3, w:10, it:[{t:'p',x:0},{t:'s',x:2,n:3},{t:'b',x:6,w:2,h:2},{t:'s',x:8,n:1}]},
+    {tier:2, w:14, it:[{t:'b',x:0,w:4,h:1},{t:'b',x:4,w:4,h:2},{t:'b',x:8,w:4,h:3}]},
+    {tier:2, w:10, it:[{t:'s',x:0,n:2},{t:'b',x:5,w:3,h:1},{t:'s',x:8,n:1}]},
+    {tier:3, w:12, it:[{t:'p',x:0},{t:'s',x:2,n:4},{t:'b',x:9,w:3,h:1}]},
     {tier:3, w:10, it:[{t:'s',x:0,n:3},{t:'s',x:5,n:3}]},
   ];
   const PAL = [['#0a1a6b','#1f4fd6','#6ff3ff'],['#3a0a6b','#8b2fd6','#ff8cff'],['#063f2b','#13a36c','#9dffb0'],['#5e0a2a','#d6305a','#ffd36f'],['#0b3c6b','#1aa0c9','#fff27a']];
@@ -424,11 +424,11 @@ function dash(fx){
   const P = Parts();
   const g = {score:0, lives:null, over:false, pad:'tap', info:'', music:'dash', musicStep:() => DASH_STEP,
     hint:'Fudge runs by himself. Tap to jump over spikes and onto blocks. Hold to keep jumping. Yellow pads bounce you high; tap inside a yellow ring to jump again in the air.'};
-  let st, objs, chunks, nextX, tier, speed, tick = 0, dead = 0, buf = 0, rot = 0, flash = 0, started = false;
-  function reset(){ st = {dist:0, y:GY-S, vy:0, ground:true, used:new Set()}; objs = []; chunks = []; nextX = W + 40; tier = 0; speed = BASE; rot = 0; g.info = ''; started = false; }
-  function addChunk(){
+  let prev = {dist:0, y:0, rot:0}, st, objs, chunks, nextX, tier, speed, tick = 0, dead = 0, buf = 0, rot = 0, flash = 0, started = false;
+  function reset(){ st = {dist:0, y:GY-S, vy:0, ground:true, used:new Set()}; prev = {dist:0, y:GY-S, rot:0}; objs = []; chunks = []; nextX = W + 40; tier = 0; speed = BASE; rot = 0; g.info = ''; started = false; }
+  function addChunk(p, gap){
     const sc = speed/BASE, opts = PAT.filter(p => p.tier <= tier), weighted = opts.concat(opts.filter(p => p.tier===tier));
-    const p = pick(weighted), x0 = nextX;
+    p = p || pick(weighted); const x0 = nextX;
     for(const it of p.it){
       const X = x0 + it.x*T*sc;
       if(it.t==='s') for(let i=0;i<it.n;i++) objs.push({t:'s', x:X + i*T, y:GY - (it.h||0)*T});
@@ -438,7 +438,7 @@ function dash(fx){
     }
     objs.sort((a, b) => a.x - b.x);
     const end = x0 + p.w*T*sc + T;
-    chunks.push(end); nextX = end + (2 + rnd(3))*T*sc;
+    chunks.push(end); nextX = end + (gap ?? 3 + rnd(3))*T*sc;
   }
   reset();
   /* one frame of physics; press = a jump press is waiting. Returns 'dead', 'jump', 'pad', 'orb' or ''. Pure apart from st. */
@@ -448,7 +448,7 @@ function dash(fx){
     const px0 = st.dist + PX, px1 = px0 + S, prevB = st.y + S;
     if(st.ground && (press || held)){ st.vy = -JV; st.ground = false; ev = 'jump'; }
     else if(!st.ground && (press || held)){
-      for(const o of objs) if(o.t==='o' && !st.used.has(o.id) && Math.abs(o.x - (px0+S/2)) < 13 && Math.abs(o.y - (st.y+S/2)) < 15){ st.used.add(o.id); st.vy = -JV*.95; ev = 'orb'; break; }
+      for(const o of objs) if(o.t==='o' && !st.used.has(o.id) && Math.abs(o.x - (px0+S/2)) < 18 && Math.abs(o.y - (st.y+S/2)) < 20){ st.used.add(o.id); st.vy = -JV*.95; ev = 'orb'; break; }
     }
     st.vy = Math.min(st.vy + G, 11); st.y += st.vy; st.ground = false;
     if(st.y + S >= GY){ st.y = GY - S; st.vy = 0; st.ground = true; }
@@ -468,7 +468,7 @@ function dash(fx){
     }
     return ev;
   }
-  g._sim = {get st(){ return st; }, get objs(){ return objs; }, get speed(){ return speed; }, step, chunks:() => chunks, clone:s => ({...s, used:new Set(s.used)})};   /* for automated tests */
+  g._sim = {get st(){ return st; }, get objs(){ return objs; }, get speed(){ return speed; }, step, chunks:() => chunks, PAT, build(seq, spd){ reset(); speed = spd; started = true; for(const [i, gap] of seq) addChunk(PAT[i], gap); }, clone:s => ({...s, used:new Set(s.used)})};   /* for automated tests */
   g.update = inp => {
     tick++; P.step(); if(flash) flash--;
     if(dead){ if(--dead === 0) g.over = true; return; }
@@ -476,7 +476,8 @@ function dash(fx){
     if(!started){ if(tapped) started = true; else return; }
     if(tapped) buf = 6; else if(buf) buf--;
     while(nextX < st.dist + W + 80) addChunk();
-    const wasGround = st.ground, ev = step(st, buf > 0, held);
+    prev.dist = st.dist; prev.y = st.y; prev.rot = rot;
+    const ev = step(st, buf > 0, held);
     if(ev==='jump' || ev==='orb') buf = 0;
     if(ev==='jump') SFX.hop(); else if(ev==='orb'){ SFX.eat(); P.burst(PX+S/2, st.y+S/2, '#ffe14d', 10, 1.6); } else if(ev==='pad') SFX.power();
     if(ev==='dead'){ SFX.squash(); fx.shake(9); P.burst(PX+S/2, st.y+S/2, '#e09a6c', 22, 2.6); P.burst(PX+S/2, st.y+S/2, PAL[tier%PAL.length][2], 14, 2); dead = 55; return; }
@@ -488,9 +489,20 @@ function dash(fx){
     }
     while(objs.length && objs[0].x + (objs[0].w || T) < st.dist - 20) objs.shift();
   };
-  const BG = {};
-  g.draw = c => {
-    const pal = PAL[tier % PAL.length], acc = pal[2], k = c.getTransform().a, cam = st.dist;
+  const BG = {}, SPK = {};
+  /* spikes are drawn once per colour and screen density with their glow baked in: live glow on every spike every frame made iPads stutter */
+  function spike(acc, k){
+    const key = acc + k; if(SPK[key]) return SPK[key];
+    const pad = 5, cv = document.createElement('canvas'), q = k*Z; cv.width = Math.ceil((16 + pad*2)*q); cv.height = Math.ceil((16 + pad*2)*q);
+    const x = cv.getContext('2d'); x.scale(q, q); x.translate(pad, pad);
+    x.beginPath(); x.moveTo(1, 16); x.lineTo(8, 1); x.lineTo(15, 16); x.closePath(); x.fillStyle = '#05030c'; x.fill();
+    x.shadowColor = acc; x.shadowBlur = 5*q; x.strokeStyle = '#fff'; x.lineWidth = 1.1; x.stroke(); x.stroke();
+    return SPK[key] = {cv, pad};
+  }
+  g.draw = (c, a = 1) => {
+    if(dead || !started) a = 1;
+    const pal = PAL[tier % PAL.length], acc = pal[2], k = c.getTransform().a, cam = prev.dist + (st.dist - prev.dist)*a;
+    const py = prev.y + (st.y - prev.y)*a, prot = prev.rot + (rot - prev.rot)*a;
     const beat = beatPhase(DASH_STEP), pulse = Math.max(0, 1 - beat*3);
     bgCache(c, BG, 't'+(tier % PAL.length), x => {
       const gr = x.createLinearGradient(0, 0, 0, GYS); gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]); x.fillStyle = gr; x.fillRect(0, 0, W, H);
@@ -506,31 +518,36 @@ function dash(fx){
     /* ground */
     c.save(); c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.beginPath();
     for(let X = -((cam) % 32); X < VW; X += 32){ c.moveTo(X, GY); c.lineTo(X, GY + 60); }
-    c.stroke(); c.shadowColor = acc; c.shadowBlur = (4 + pulse*6)*k; c.strokeStyle = acc; c.lineWidth = 1.6 + pulse; c.beginPath(); c.moveTo(0, GY+.8); c.lineTo(VW, GY+.8); c.stroke(); c.restore();
+    c.stroke(); c.strokeStyle = acc; c.globalAlpha = .3 + pulse*.25; c.lineWidth = 4 + pulse*3; c.beginPath(); c.moveTo(0, GY+.8); c.lineTo(VW, GY+.8); c.stroke();
+    c.globalAlpha = 1; c.lineWidth = 1.6; c.stroke(); c.restore();
+    const SP = spike(acc, k);
     /* course */
     c.save();
     for(const o of objs){
       const X = o.x - cam; if(X > VW + 4) break; if(X + (o.w||T) < -4) continue;
       if(o.t==='b'){
         c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(X, o.y, o.w, o.h);
-        c.shadowColor = acc; c.shadowBlur = 5*k; c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.strokeRect(X + .6, o.y + .6, o.w - 1.2, o.h - 1.2); c.shadowBlur = 0;
+        c.strokeStyle = acc; c.globalAlpha = .45; c.lineWidth = 3.5; c.strokeRect(X + .6, o.y + .6, o.w - 1.2, o.h - 1.2); c.globalAlpha = 1;
+        c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.strokeRect(X + .6, o.y + .6, o.w - 1.2, o.h - 1.2);
         c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = .8; c.strokeRect(X + 3.5, o.y + 3.5, o.w - 7, o.h - 7);
       } else if(o.t==='s'){
-        c.beginPath(); c.moveTo(X + 1, o.y); c.lineTo(X + 8, o.y - T + 1); c.lineTo(X + 15, o.y); c.closePath();
-        c.fillStyle = '#05030c'; c.fill(); c.shadowColor = acc; c.shadowBlur = (4 + pulse*4)*k; c.strokeStyle = '#fff'; c.lineWidth = 1.1; c.stroke(); c.shadowBlur = 0;
+        c.drawImage(SP.cv, X - SP.pad, o.y - 16 - SP.pad, 16 + SP.pad*2, 16 + SP.pad*2);
       } else if(o.t==='p'){
-        c.shadowColor = '#ffe14d'; c.shadowBlur = 8*k; c.fillStyle = '#ffe14d'; c.beginPath(); c.ellipse(X + 8, o.y, 7, 3.2 + pulse, 0, Math.PI, 0); c.fill(); c.shadowBlur = 0;
+        c.fillStyle = 'rgba(255,225,77,.35)'; c.beginPath(); c.ellipse(X + 8, o.y, 9.5, 5.5 + pulse, 0, Math.PI, 0); c.fill();
+        c.fillStyle = '#ffe14d'; c.beginPath(); c.ellipse(X + 8, o.y, 7, 3.2 + pulse, 0, Math.PI, 0); c.fill();
       } else if(o.t==='o'){
         const used = st.used.has(o.id), r = 6.5 + pulse*1.5;
-        c.shadowColor = '#ffe14d'; c.shadowBlur = 8*k; c.strokeStyle = used ? 'rgba(255,225,77,.35)' : '#ffe14d'; c.lineWidth = 2;
-        c.beginPath(); c.arc(X, o.y, r, 0, 7); c.stroke(); if(!used){ c.fillStyle = 'rgba(255,225,77,.35)'; c.fill(); } c.shadowBlur = 0;
+        if(!used){ c.strokeStyle = 'rgba(255,225,77,.3)'; c.lineWidth = 5; c.beginPath(); c.arc(X, o.y, r, 0, 7); c.stroke(); }
+        c.strokeStyle = used ? 'rgba(255,225,77,.35)' : '#ffe14d'; c.lineWidth = 2;
+        c.beginPath(); c.arc(X, o.y, r, 0, 7); c.stroke(); if(!used){ c.fillStyle = 'rgba(255,225,77,.35)'; c.fill(); }
       }
     }
     c.restore();
     /* Fudge */
     if(!dead){
-      c.save(); c.translate(PX + S/2, st.y + S/2); c.rotate(rot); c.imageSmoothingEnabled = false;
-      c.shadowColor = acc; c.shadowBlur = 6*k; c.fillStyle = '#2a0f06'; c.fillRect(-S/2 - 1, -S/2 - 1, S + 2, S + 2); c.shadowBlur = 0;
+      c.save(); c.translate(PX + S/2, py + S/2); c.rotate(prot); c.imageSmoothingEnabled = true;
+      c.fillStyle = acc; c.globalAlpha = .35; c.fillRect(-S/2 - 3, -S/2 - 3, S + 6, S + 6); c.globalAlpha = 1;
+      c.fillStyle = '#2a0f06'; c.fillRect(-S/2 - 1, -S/2 - 1, S + 2, S + 2);
       c.drawImage(CUBE, -S/2, -S/2, S, S); c.restore();
     }
     P.draw(c);
@@ -1630,7 +1647,7 @@ function open(opts){
       while(acc >= 1/60 && n++ < 6){ acc -= 1/60; g.update(inp); inp.tap.length = 0; if(g.over) break; }
       if(acc > 0.2) acc = 0;
       if(g.music && !g.over) musicTick(g.music, g.musicStep ? g.musicStep() : .19);
-      g.draw(c);
+      g.draw(c, Math.min(1, acc*60));   /* how far between physics steps this frame is, for games that smooth motion */
       if(shake>0){ shake--; cv.style.transform = `translate(${rnd(5)-2}px,${rnd(5)-2}px)`; } else if(cv.style.transform) cv.style.transform = '';
       if(g.over){ cv.style.transform = ''; over(); } else hud();
     }
