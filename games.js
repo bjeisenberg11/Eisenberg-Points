@@ -81,20 +81,58 @@ SONGS.hanukkah = (() => {
   for(const r of roots) for(let k=0;k<8;k++) bass.push(r + (k%2 ? 19 : 12));
   return {lead, bass};
 })();
-const MUS = {song:null, k:0, t:null};
+/* Fudge Dash: an original high-energy electro track (written for this app) in E minor, 140 bpm, in 16th-note steps.
+   Four-on-the-floor kick, clap on 2 and 4, off-beat hats, a pumping saw bass that ducks under each kick,
+   a catchy square-wave hook for four bars, then four bars of fast arpeggios; the last bar ends on a clap fill. */
+const DASH_STEP = 60/140/4;
+SONGS.dash = (() => {
+  const hook = [
+    [[76,2],[76,1],[79,2],[76,1],[74,2],[71,2],[74,2],[76,4]],
+    [[72,2],[72,1],[76,2],[72,1],[71,2],[67,2],[69,2],[72,4]],
+    [[71,2],[71,1],[74,2],[71,1],[79,2],[78,2],[74,2],[71,4]],
+    [[74,2],[78,1],[81,2],[78,1],[74,2],[78,2],[81,2],[83,4]]];
+  const chords = [[76,79,83,88],[72,76,79,84],[74,79,83,86],[74,78,81,86]], ARP = [0,1,2,3,2,1,2,3, 0,1,2,3,1,2,3,2];
+  const roots = [40,36,43,38];
+  const lead = [], bass = [], drums = [];
+  for(const bar of hook) for(const [m,l] of bar){ lead.push([m,l]); for(let k=1;k<l;k++) lead.push(null); }
+  for(const ch of chords) for(const i of ARP) lead.push([ch[i],1,'arp']);
+  for(let b=0;b<8;b++) for(let k=0;k<16;k++){
+    bass.push(k%4===0 ? 0 : roots[b%4] + (k%4===2 ? 24 : 12));
+    let d = (k%4===0 ? 'k' : '') + (k===4||k===12 ? 's' : '') + (k%4===2 ? 'h' : '');
+    if(b===7 && k>=12) d += 's';
+    drums.push(d);
+  }
+  return {lead, bass, drums, leadType:'square', bassType:'sawtooth', leadVol:.03, bassVol:.045};
+})();
+function drum(kind, t){
+  try{
+    const x = AU.ctx;
+    if(kind==='k'){ const o = x.createOscillator(), g = x.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t+.12);
+      g.gain.setValueAtTime(.32, t); g.gain.exponentialRampToValueAtTime(.001, t+.2); o.connect(g); g.connect(AU.out); o.start(t); o.stop(t+.22); return; }
+    if(!noiseBuf){ noiseBuf = x.createBuffer(1, x.sampleRate, x.sampleRate); const ch = noiseBuf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i] = Math.random()*2-1; }
+    const s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(), d = kind==='h' ? .05 : .14;
+    s.buffer = noiseBuf; f.type = kind==='h' ? 'highpass' : 'bandpass'; f.frequency.value = kind==='h' ? 7000 : 1500;
+    g.gain.setValueAtTime(kind==='h' ? .05 : .11, t); g.gain.exponentialRampToValueAtTime(.001, t+d);
+    s.connect(f); f.connect(g); g.connect(AU.out); s.start(t, Math.random()*.5); s.stop(t+d+.02);
+  }catch(e){}
+}
+/* where the music is inside the current beat (0 just on a beat, rising to 1), for things that pulse with it */
+function beatPhase(step){ if(!AU.ctx || MUS.base==null) return (performance.now()/1000/(step*4)) % 1; return (((AU.ctx.currentTime - MUS.base)/(step*4)) % 1 + 1) % 1; }
+const MUS = {song:null, k:0, t:null, base:null};
 function musicTick(name, step){
   if(AU.muted || !AU.ctx || AU.ctx.state!=='running' || !SONGS[name]){ MUS.t = null; return; }
   const S = SONGS[name], now = AU.ctx.currentTime;
   if(MUS.song!==name){ MUS.song = name; MUS.k = 0; MUS.t = null; }
-  if(MUS.t===null || MUS.t < now-.25) MUS.t = now+.06;
+  if(MUS.t===null || MUS.t < now-.25){ MUS.t = now+.06; MUS.base = MUS.t - MUS.k*step; }
   while(MUS.t < now+.2){
     const L = S.lead[MUS.k];
-    if(L && L[0]) note(hz(L[0]), MUS.t, L[1]*step*.92, 'square', .028);
-    note(hz(S.bass[MUS.k]), MUS.t, step*.8, 'triangle', .09);
+    if(L && L[0]) note(hz(L[0]), MUS.t, L[1]*step*.92, S.leadType || 'square', (S.leadVol || .028)*(L[2] ? .75 : 1));
+    if(S.bass[MUS.k]) note(hz(S.bass[MUS.k]), MUS.t, step*.8, S.bassType || 'triangle', S.bassVol || .09);
+    if(S.drums) for(const ch of S.drums[MUS.k]) drum(ch, MUS.t);
     MUS.t += step; MUS.k = (MUS.k+1) % S.lead.length;
   }
 }
-function musicStop(reset){ MUS.t = null; if(reset) MUS.k = 0; }
+function musicStop(reset){ MUS.t = null; MUS.base = null; if(reset) MUS.k = 0; }
 let noiseBuf = null;
 function noise(d, vol, delay){
   if(AU.muted || !AU.ctx) return;
@@ -351,6 +389,153 @@ function flap(fx){
     if(!started && !dead) glowText(c, 'Tap to flap', W/2, H*0.62, '#ffc93c', 14);
     if(started && !dead) glowText(c, String(passed), W/2, 40, '#ffffff', 26);
     P.draw(c);
+  };
+  return g;
+}
+
+/* ================= Fudge Dash (auto-runner: tap to jump) =================
+   Fudge, as a brownie block, runs right by himself. Tap to jump, hold to keep jumping each time he lands.
+   Spikes end the run; blocks can be landed on but not run into; yellow pads bounce high; yellow rings give
+   a second jump in the air. The course is built from short hand-made patterns. Pattern spacing grows with
+   speed, so a pattern always needs the same timing; later tiers unlock harder patterns. */
+function dash(fx){
+  const T = 16, GY = 236, PX = 34, S = 14, Z = 1.35, GYS = 252, VW = W/Z, G = .62, JV = 7.6, PADV = 10.2, BASE = 2.6;
+  /* pattern items, in tiles: s = spike run (n wide, sitting h tiles up), b = block (w wide, h tall), p = pad, o = ring (y tiles up) */
+  const PAT = [
+    {tier:0, w:3, it:[{t:'s',x:0,n:1}]},
+    {tier:0, w:4, it:[{t:'s',x:0,n:2}]},
+    {tier:0, w:4, it:[{t:'b',x:0,w:2,h:1}]},
+    {tier:0, w:7, it:[{t:'s',x:0,n:1},{t:'s',x:5,n:1}]},
+    {tier:0, w:5, it:[{t:'b',x:0,w:3,h:1},{t:'s',x:3,n:1}]},
+    {tier:1, w:5, it:[{t:'s',x:0,n:3}]},
+    {tier:1, w:6, it:[{t:'b',x:0,w:2,h:1},{t:'b',x:2,w:2,h:2}]},
+    {tier:1, w:7, it:[{t:'b',x:0,w:2,h:1},{t:'s',x:2,n:2},{t:'b',x:4,w:2,h:1}]},
+    {tier:1, w:7, it:[{t:'p',x:0},{t:'s',x:2,n:3}]},
+    {tier:1, w:6, it:[{t:'b',x:0,w:5,h:1},{t:'s',x:3,n:1,h:1}]},
+    {tier:2, w:9, it:[{t:'s',x:1,n:5},{t:'o',x:3.4,y:2.6}]},
+    {tier:2, w:10, it:[{t:'b',x:0,w:2,h:1},{t:'b',x:2,w:2,h:2},{t:'b',x:4,w:2,h:3},{t:'s',x:6,n:2}]},
+    {tier:2, w:8, it:[{t:'s',x:0,n:2},{t:'b',x:4,w:3,h:1},{t:'s',x:7,n:1}]},
+    {tier:3, w:10, it:[{t:'p',x:0},{t:'s',x:2,n:3},{t:'b',x:6,w:2,h:2},{t:'s',x:8,n:1}]},
+    {tier:3, w:10, it:[{t:'s',x:0,n:3},{t:'s',x:5,n:3}]},
+  ];
+  const PAL = [['#0a1a6b','#1f4fd6','#6ff3ff'],['#3a0a6b','#8b2fd6','#ff8cff'],['#063f2b','#13a36c','#9dffb0'],['#5e0a2a','#d6305a','#ffd36f'],['#0b3c6b','#1aa0c9','#fff27a']];
+  const CUBE = spr(['tttttttttttttt','tTTtTTTttTTTtt','ttTTtttTTtTTtt','bbbbbbbbbbbbbb','bwwkbbbbbwwkbb','bwkkbbbbbwkkbb','bbbbbbbbbbbbbb','bbbmmmmmmmbbbb','bbbmrrrrrmbbbb','bbbbmmmmmbbbbb','bdbbbbbbbbbbdb','bbbdbbbbbbdbbb','bbbbbbbbbbbbbb','dddddddddddddd'],
+    {t:'#b8693e', T:'#e09a6c', b:'#7a3c1f', d:'#55250f', w:'#ffffff', k:'#1a0a04', m:'#2b0c06', r:'#ff6f7d'});
+  const P = Parts();
+  const g = {score:0, lives:null, over:false, pad:'tap', info:'', music:'dash', musicStep:() => DASH_STEP,
+    hint:'Fudge runs by himself. Tap to jump over spikes and onto blocks. Hold to keep jumping. Yellow pads bounce you high; tap inside a yellow ring to jump again in the air.'};
+  let st, objs, chunks, nextX, tier, speed, tick = 0, dead = 0, buf = 0, rot = 0, flash = 0, started = false;
+  function reset(){ st = {dist:0, y:GY-S, vy:0, ground:true, used:new Set()}; objs = []; chunks = []; nextX = W + 40; tier = 0; speed = BASE; rot = 0; g.info = ''; started = false; }
+  function addChunk(){
+    const sc = speed/BASE, opts = PAT.filter(p => p.tier <= tier), weighted = opts.concat(opts.filter(p => p.tier===tier));
+    const p = pick(weighted), x0 = nextX;
+    for(const it of p.it){
+      const X = x0 + it.x*T*sc;
+      if(it.t==='s') for(let i=0;i<it.n;i++) objs.push({t:'s', x:X + i*T, y:GY - (it.h||0)*T});
+      else if(it.t==='b') objs.push({t:'b', x:X, w:it.w*T*sc, y:GY - it.h*T, h:it.h*T});
+      else if(it.t==='p') objs.push({t:'p', x:X, y:GY});
+      else if(it.t==='o') objs.push({t:'o', x:X, y:GY - it.y*T, id:x0+'o'+it.x});
+    }
+    objs.sort((a, b) => a.x - b.x);
+    const end = x0 + p.w*T*sc + T;
+    chunks.push(end); nextX = end + (2 + rnd(3))*T*sc;
+  }
+  reset();
+  /* one frame of physics; press = a jump press is waiting. Returns 'dead', 'jump', 'pad', 'orb' or ''. Pure apart from st. */
+  function step(st, press, held){
+    let ev = '';
+    st.dist += speed;
+    const px0 = st.dist + PX, px1 = px0 + S, prevB = st.y + S;
+    if(st.ground && (press || held)){ st.vy = -JV; st.ground = false; ev = 'jump'; }
+    else if(!st.ground && (press || held)){
+      for(const o of objs) if(o.t==='o' && !st.used.has(o.id) && Math.abs(o.x - (px0+S/2)) < 13 && Math.abs(o.y - (st.y+S/2)) < 15){ st.used.add(o.id); st.vy = -JV*.95; ev = 'orb'; break; }
+    }
+    st.vy = Math.min(st.vy + G, 11); st.y += st.vy; st.ground = false;
+    if(st.y + S >= GY){ st.y = GY - S; st.vy = 0; st.ground = true; }
+    for(const o of objs){
+      if(o.x > px1 + 2) break;
+      if(o.t==='b'){
+        if(px1 <= o.x || px0 >= o.x + o.w) continue;
+        if(st.y + S > o.y && st.y < o.y + o.h){
+          if(prevB <= o.y + 5 && st.vy >= 0){ st.y = o.y - S; st.vy = 0; st.ground = true; }
+          else return 'dead';
+        }
+      } else if(o.t==='s'){
+        if(px1 - 2 > o.x + 5 && px0 + 2 < o.x + 11 && st.y + S - 1 > o.y - T + 6 && st.y < o.y) return 'dead';
+      } else if(o.t==='p'){
+        if(px1 > o.x + 2 && px0 < o.x + 14 && st.y + S >= GY - 4 && st.vy >= 0){ st.vy = -PADV; st.ground = false; ev = 'pad'; }
+      }
+    }
+    return ev;
+  }
+  g._sim = {get st(){ return st; }, get objs(){ return objs; }, get speed(){ return speed; }, step, chunks:() => chunks, clone:s => ({...s, used:new Set(s.used)})};   /* for automated tests */
+  g.update = inp => {
+    tick++; P.step(); if(flash) flash--;
+    if(dead){ if(--dead === 0) g.over = true; return; }
+    const tapped = inp.tap.some(k => k==='fire' || k==='up'), held = !!(inp.held.fire || inp.held.up);
+    if(!started){ if(tapped) started = true; else return; }
+    if(tapped) buf = 6; else if(buf) buf--;
+    while(nextX < st.dist + W + 80) addChunk();
+    const wasGround = st.ground, ev = step(st, buf > 0, held);
+    if(ev==='jump' || ev==='orb') buf = 0;
+    if(ev==='jump') SFX.hop(); else if(ev==='orb'){ SFX.eat(); P.burst(PX+S/2, st.y+S/2, '#ffe14d', 10, 1.6); } else if(ev==='pad') SFX.power();
+    if(ev==='dead'){ SFX.squash(); fx.shake(9); P.burst(PX+S/2, st.y+S/2, '#e09a6c', 22, 2.6); P.burst(PX+S/2, st.y+S/2, PAL[tier%PAL.length][2], 14, 2); dead = 55; return; }
+    if(st.ground){ rot = Math.round(rot/(Math.PI/2))*(Math.PI/2); if(tick % 3 === 0) P.burst(PX - 1, st.y + S - 1, PAL[tier%PAL.length][2], 1, .5); }
+    else rot += .115;
+    while(chunks.length && chunks[0] < st.dist + PX){
+      chunks.shift(); g.score += 10;
+      if(g.score % 100 === 0){ tier++; speed = Math.min(4.2, speed + .22); g.score += 25; flash = 24; SFX.level(); fx.msg('Faster! +25'); }
+    }
+    while(objs.length && objs[0].x + (objs[0].w || T) < st.dist - 20) objs.shift();
+  };
+  const BG = {};
+  g.draw = c => {
+    const pal = PAL[tier % PAL.length], acc = pal[2], k = c.getTransform().a, cam = st.dist;
+    const beat = beatPhase(DASH_STEP), pulse = Math.max(0, 1 - beat*3);
+    bgCache(c, BG, 't'+(tier % PAL.length), x => {
+      const gr = x.createLinearGradient(0, 0, 0, GYS); gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+      x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, GYS, W, H - GYS);
+    });
+    /* far squares drifting slowly for depth */
+    c.save(); c.globalAlpha = .13 + pulse*.07; c.strokeStyle = '#fff'; c.lineWidth = 1;
+    for(let i = 0; i < 7; i++){ const sz = 18 + (i*13)%26, X = ((i*61 - cam*.25) % (W+60) + W+60) % (W+60) - 30, Y = 40 + (i*47)%150; c.strokeRect(X, Y, sz, sz); }
+    c.restore();
+    if(flash){ c.fillStyle = `rgba(255,255,255,${flash/60})`; c.fillRect(0, 0, W, H); }
+    /* the course is drawn zoomed in (Z) with the ground line at GYS on screen */
+    c.save(); c.translate(0, GYS); c.scale(Z, Z); c.translate(0, -GY);
+    /* ground */
+    c.save(); c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.beginPath();
+    for(let X = -((cam) % 32); X < VW; X += 32){ c.moveTo(X, GY); c.lineTo(X, GY + 60); }
+    c.stroke(); c.shadowColor = acc; c.shadowBlur = (4 + pulse*6)*k; c.strokeStyle = acc; c.lineWidth = 1.6 + pulse; c.beginPath(); c.moveTo(0, GY+.8); c.lineTo(VW, GY+.8); c.stroke(); c.restore();
+    /* course */
+    c.save();
+    for(const o of objs){
+      const X = o.x - cam; if(X > VW + 4) break; if(X + (o.w||T) < -4) continue;
+      if(o.t==='b'){
+        c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(X, o.y, o.w, o.h);
+        c.shadowColor = acc; c.shadowBlur = 5*k; c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.strokeRect(X + .6, o.y + .6, o.w - 1.2, o.h - 1.2); c.shadowBlur = 0;
+        c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = .8; c.strokeRect(X + 3.5, o.y + 3.5, o.w - 7, o.h - 7);
+      } else if(o.t==='s'){
+        c.beginPath(); c.moveTo(X + 1, o.y); c.lineTo(X + 8, o.y - T + 1); c.lineTo(X + 15, o.y); c.closePath();
+        c.fillStyle = '#05030c'; c.fill(); c.shadowColor = acc; c.shadowBlur = (4 + pulse*4)*k; c.strokeStyle = '#fff'; c.lineWidth = 1.1; c.stroke(); c.shadowBlur = 0;
+      } else if(o.t==='p'){
+        c.shadowColor = '#ffe14d'; c.shadowBlur = 8*k; c.fillStyle = '#ffe14d'; c.beginPath(); c.ellipse(X + 8, o.y, 7, 3.2 + pulse, 0, Math.PI, 0); c.fill(); c.shadowBlur = 0;
+      } else if(o.t==='o'){
+        const used = st.used.has(o.id), r = 6.5 + pulse*1.5;
+        c.shadowColor = '#ffe14d'; c.shadowBlur = 8*k; c.strokeStyle = used ? 'rgba(255,225,77,.35)' : '#ffe14d'; c.lineWidth = 2;
+        c.beginPath(); c.arc(X, o.y, r, 0, 7); c.stroke(); if(!used){ c.fillStyle = 'rgba(255,225,77,.35)'; c.fill(); } c.shadowBlur = 0;
+      }
+    }
+    c.restore();
+    /* Fudge */
+    if(!dead){
+      c.save(); c.translate(PX + S/2, st.y + S/2); c.rotate(rot); c.imageSmoothingEnabled = false;
+      c.shadowColor = acc; c.shadowBlur = 6*k; c.fillStyle = '#2a0f06'; c.fillRect(-S/2 - 1, -S/2 - 1, S + 2, S + 2); c.shadowBlur = 0;
+      c.drawImage(CUBE, -S/2, -S/2, S, S); c.restore();
+    }
+    P.draw(c);
+    c.restore();
+    if(!started && !dead) glowText(c, 'Tap to start', W/2, 130, '#ffe14d', 16);
   };
   return g;
 }
@@ -1183,8 +1368,8 @@ function blocks(fx){
   return g;
 }
 
-const MAKE = {snake, bricks, blasters, hopper, chase, blocks, flap};
-const NAMES = {snake:'Snake', bricks:'Brick Breaker', blasters:'Space Blasters', hopper:'Road Hopper', chase:'Cheese Chase', blocks:'Block Drop', flap:'Fudge Flight'};
+const MAKE = {snake, bricks, blasters, hopper, chase, blocks, flap, dash};
+const NAMES = {snake:'Snake', bricks:'Brick Breaker', blasters:'Space Blasters', hopper:'Road Hopper', chase:'Cheese Chase', blocks:'Block Drop', flap:'Fudge Flight', dash:'Fudge Dash'};
 
 /* ---------------- shell: overlay, input, loop ---------------- */
 const CSS = `
@@ -1294,7 +1479,7 @@ function open(opts){
     if(cv.width !== W*k){ cv.width = W*k; cv.height = H*k; }
     c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;
     if(g && state!=='play') g.draw(c); };
-  const fresh = () => { g = MAKE[opts.game](fx); inp.tap.length = 0; inp.held = {}; inp.px = null; acc = 0; lastHud = ''; drag = null; padId = null; fireId = null; root.querySelectorAll('.dn').forEach(x => x.classList.remove('dn'));
+  const fresh = () => { g = MAKE[opts.game](fx); inp.tap.length = 0; inp.held = {}; taps.clear(); inp.px = null; acc = 0; lastHud = ''; drag = null; padId = null; fireId = null; root.querySelectorAll('.dn').forEach(x => x.classList.remove('dn'));
     q('.g-dpad').className = 'g-dpad' + (g.pad==='lrfire' ? ' lr' : ''); q('.g-dpad .u').hidden = q('.g-dpad .d').hidden = g.pad==='lrfire';
     q('.g-pad').style.display = g.pad==='tap' ? 'none' : ''; q('.g-fire').style.display = g.pad==='lrfire' || g.pad==='dpadfire' ? '' : 'none'; q('.g-fire').textContent = g.fireLabel || 'Fire'; fit(); };
   let shownAt = 0;
@@ -1373,13 +1558,15 @@ function open(opts){
        so your finger never has to cover it. In Space Blasters the ship keeps firing while you drag.
      - Maze and hopping games: swipe in any direction to turn or hop. */
   let drag = null;
+  const taps = new Set(), tapUp = e => { if(taps.delete(e.pointerId) && g.pad==='tap') inp.held.fire = taps.size > 0; };   /* fingers held down in tap games (Fudge Dash: hold to keep jumping) */
+  root.addEventListener('pointerup', tapUp); root.addEventListener('pointercancel', tapUp);
   /* Swipe games follow every finger on its own, so a thumb resting on the screen never blocks a swipe from the other hand.
      One swipe = one turn; to turn again without lifting, drag clearly a new way (about half an inch), so a small curl
      at the end of a swipe never counts. */
   const swipes = new Map(), AGAIN = 40;
   root.addEventListener('pointerdown', e => {
     if(e.target.closest('.g-bar,.g-dpad,.g-fire,.g-panel')) return;
-    if(g.pad==='tap'){ e.preventDefault(); if(state==='play') inp.tap.push('fire'); return; }
+    if(g.pad==='tap'){ e.preventDefault(); if(state==='play'){ inp.tap.push('fire'); taps.add(e.pointerId); inp.held.fire = true; } return; }
     if(g.pad==='dpad'){ e.preventDefault(); swipes.set(e.pointerId, {x:e.clientX, y:e.clientY, last:null, onCanvas:!!e.target.closest('canvas')}); return; }
     if(drag) return;
     e.preventDefault();

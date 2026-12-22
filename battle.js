@@ -55,6 +55,53 @@ const shipCells = ships => new Set(Object.values(ships || {}).flat());
 const shipAt = (ships, idx) => { for(const k in ships||{}) if(ships[k].includes(idx)) return k; return null; };
 const sunkShips = (ships, shots) => Object.keys(ships||{}).filter(k => ships[k].every(x => shots && shots[x]));
 
+/* ---------------- sound ----------------
+   Original effects made in code: a falling whistle when a shot is fired, then a splash (miss) or a boom (hit),
+   a sinking gurgle for a sunk ship, and a short tune at the end. The result is also called out loud with the
+   device's own voice ("Hit!", "Miss", "You sank Dad's Little Bite!"). Shares the arcade's sound on/off setting. */
+const AU = {ctx:null, muted:false, nb:null};
+try{ AU.muted = localStorage.getItem('ep_mute')==='1'; }catch(e){}
+function auInit(){   /* call inside a tap: unlocks sound and speech on iPhone and iPad */
+  try{
+    if(navigator.audioSession){ try{ navigator.audioSession.type = 'playback'; }catch(e){} }
+    if(!AU.ctx){ const A = window.AudioContext || window.webkitAudioContext; if(!A) return; AU.ctx = new A(); AU.out = AU.ctx.createGain(); AU.out.gain.value = 1.6; AU.out.connect(AU.ctx.destination); }
+    if(AU.ctx.state !== 'running') AU.ctx.resume();
+    if(!AU.spoke && window.speechSynthesis){ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); AU.spoke = true; }
+  }catch(e){}
+}
+function osc(type, f0, f1, t, d, vol){
+  const o = AU.ctx.createOscillator(), g = AU.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if(f1) o.frequency.exponentialRampToValueAtTime(f1, t+d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+.01); g.gain.exponentialRampToValueAtTime(.001, t+d); o.connect(g); g.connect(AU.out); o.start(t); o.stop(t+d+.05);
+}
+function hiss(t, d, vol, type, f0, f1){
+  const x = AU.ctx;
+  if(!AU.nb){ AU.nb = x.createBuffer(1, x.sampleRate*2, x.sampleRate); const ch = AU.nb.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i] = Math.random()*2-1; }
+  const s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = AU.nb; f.type = type; f.frequency.setValueAtTime(f0, t); if(f1) f.frequency.exponentialRampToValueAtTime(f1, t+d);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+d); s.connect(f); f.connect(g); g.connect(AU.out); s.start(t); s.stop(t+d+.05);
+}
+function say(text, delay){
+  if(AU.muted || !window.speechSynthesis) return;
+  setTimeout(() => { try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; u.pitch = 1.15; speechSynthesis.speak(u); }catch(e){} }, (delay||0)*1000);
+}
+const SND = {
+  shot(kind){   /* kind: 'miss' | 'hit' | 'sunk' */
+    if(AU.muted || !AU.ctx) return;
+    try{
+      const t = AU.ctx.currentTime + .02;
+      osc('sine', 1500, 380, t, .55, .07);                               /* incoming whistle */
+      const b = t + .55;
+      if(kind==='miss'){ hiss(b, .7, .5, 'lowpass', 2400, 300); osc('sine', 300, 120, b, .3, .12); }   /* splash */
+      else { hiss(b, .9, .9, 'lowpass', 1800, 120); osc('sawtooth', 120, 40, b, .6, .18); osc('square', 70, 35, b, .5, .12); }   /* boom */
+      if(kind==='sunk') for(let i = 0; i < 5; i++) osc('sine', 520 - i*70, 260 - i*35, b + .55 + i*.13, .12, .08);   /* sinking gurgle */
+    }catch(e){}
+  },
+  end(won){
+    if(AU.muted || !AU.ctx) return;
+    try{ const t = AU.ctx.currentTime + .05, notes = won ? [523,659,784,1047,784,1047] : [392,349,311,262];
+      notes.forEach((f, i) => osc(won ? 'square' : 'triangle', f, 0, t + i*(won ? .12 : .22), won ? .16 : .3, won ? .06 : .1)); }catch(e){}
+  }
+};
+
 const CSS = `
 #ep-bs{position:fixed;inset:0;z-index:60;background:#0b0d1c;color:#fff;display:flex;flex-direction:column;font:500 16px/1.3 Fredoka,ui-rounded,system-ui,sans-serif;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none;overflow:auto}
@@ -80,6 +127,10 @@ const CSS = `
 #ep-bs .bs-c.under{background:transparent}
 #ep-bs .bs-ship{z-index:1;pointer-events:none;position:relative;min-width:0;min-height:0;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
 #ep-bs .bs-ship svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ep-bs .bs-ship.sel{filter:drop-shadow(0 0 4px #ffd23f) drop-shadow(0 0 2px #ffd23f)}
+#ep-bs .bs-tip{color:#ffd23f;margin:4px 0}
+#ep-bs button.bs-c{cursor:pointer}
+#ep-bs .bs-snd{margin-left:auto;background:#22264a;border-radius:10px;min-height:42px;min-width:44px}
 #ep-bs .bs-ship.gone{filter:grayscale(.6) brightness(.55)}
 #ep-bs .bs-c.hit.under,#ep-bs .bs-c.sunk.under{background:transparent}
 #ep-bs .bs-c.hit.under::after,#ep-bs .bs-c.sunk.under::after{content:'';width:46%;height:46%;border-radius:50%;background:#ff6b3d;box-shadow:0 0 0 2px #fff,0 0 8px #ff6b3d}
@@ -132,11 +183,16 @@ function open(opts){
   style();
   if(cur) cur.close(true);
   const root = document.createElement('div'); root.id = 'ep-bs';
-  root.innerHTML = `<div class="bs-bar"><button class="bs-x" type="button" aria-label="Close">✕</button><div class="bs-t">Fudge Fleet</div></div><div class="bs-body"></div>`;
+  root.innerHTML = `<div class="bs-bar"><button class="bs-x" type="button" aria-label="Close">✕</button><div class="bs-t">Fudge Fleet</div><button class="bs-snd" type="button"></button></div><div class="bs-body"></div>`;
   document.body.appendChild(root);
   const body = root.querySelector('.bs-body'), me = opts.me;
   let promoting = false, id = opts.battle || null, d = null, unsub = null, closed = false, note = '', spendT = 0, lastSeenShot = '', placing = null, busy = false;
   const S = () => sideOf(d, me.who);
+  const sndB = root.querySelector('.bs-snd'), paintSnd = () => { sndB.textContent = AU.muted ? '🔇' : '🔊'; sndB.setAttribute('aria-label', AU.muted ? 'Sound off' : 'Sound on'); };
+  paintSnd();
+  sndB.onclick = () => { AU.muted = !AU.muted; try{ localStorage.setItem('ep_mute', AU.muted ? '1' : '0'); }catch(e){} if(AU.muted && window.speechSynthesis) speechSynthesis.cancel(); paintSnd(); };
+  root.addEventListener('pointerdown', auInit, true);
+  let primed = false, sel = null, tip = '';
 
   const close = silent => { if(closed) return; closed = true; if(unsub) unsub(); clearInterval(spendT); if(opts.time) opts.time.flush(); root.remove(); cur = null; if(!silent && opts.onClose) opts.onClose(); };
   root.querySelector('.bs-x').onclick = () => {
@@ -165,12 +221,19 @@ function open(opts){
     if(d.status==='play' || d.status==='done'){
       const l = d.last;
       const key = l ? l.by + ':' + l.idx : '';
+      if(!primed){ primed = true; lastSeenShot = key; }   /* opening a game already going: don't replay the last shot */
       if(key && key!==lastSeenShot){
         lastSeenShot = key;
         const mine = l.by===s, oppName = d[other(s)].name;
         note = mine ? (l.sunk ? `You sank ${oppName}’s ${l.sunk}!` : l.hit ? 'Hit! 💥' : 'Miss.')
                     : (l.sunk ? `${oppName} sank your ${l.sunk}.` : l.hit ? `${oppName} hit your ship!` : `${oppName} missed.`);
         if(navigator.vibrate && !mine && l.hit) try{ navigator.vibrate(120); }catch(e){}
+        SND.shot(l.sunk ? 'sunk' : l.hit ? 'hit' : 'miss');
+        const done = d.status==='done';
+        say(done ? (d.winner===s ? `You sank ${oppName}’s ${l.sunk}! You win!` : `${oppName} sank your ${l.sunk}. ${oppName} wins.`)
+                 : mine ? (l.sunk ? `You sank ${oppName}’s ${l.sunk}!` : l.hit ? 'Hit!' : 'Miss.')
+                        : (l.sunk ? `${oppName} sank your ${l.sunk}!` : l.hit ? `${oppName} hit your ship!` : `${oppName} missed.`), .75);
+        if(done) setTimeout(() => SND.end(d.winner===s), 1700);
       }
     }
     render();
@@ -179,7 +242,7 @@ function open(opts){
 
   /* Board: water cells (taps, hits, misses) on top of brownie ships drawn as bars spanning their cells.
      Your own board shows every ship; the other board shows a ship only once it's sunk. */
-  function grid(kind, ships, shots, lastIdx, aim){
+  function grid(kind, ships, shots, lastIdx, aim, place){
     const own = kind.startsWith('own'), small = kind==='own', sunkK = new Set(sunkShips(ships, shots));
     const showK = Object.keys(ships || {}).filter(k => own || sunkK.has(k));
     const under = new Set(showK.flatMap(k => ships[k])), cells = shipCells(ships);
@@ -187,7 +250,7 @@ function open(opts){
     for(const k of showK){
       const c = [...ships[k]].sort((x,y) => x-y), v = c.length > 1 && c[1]-c[0]===N, r = Math.floor(c[0]/N)+1, col = c[0]%N+1;
       const area = v ? `grid-row:${r}/span ${c.length};grid-column:${col}` : `grid-row:${r};grid-column:${col}/span ${c.length}`;
-      h += `<div class="bs-ship${v ? ' v' : ''}${sunkK.has(k) ? ' gone' : ''}" style="${area}">${shipSVG(c.length, v)}</div>`;
+      h += `<div class="bs-ship${v ? ' v' : ''}${sunkK.has(k) ? ' gone' : ''}${place && sel===k ? ' sel' : ''}" style="${area}">${shipSVG(c.length, v)}</div>`;
     }
     for(let i = 0; i < N*N; i++){
       const shot = shots && shots[i], isShip = cells.has(i), pos = `grid-row:${Math.floor(i/N)+1};grid-column:${i%N+1}`;
@@ -195,7 +258,8 @@ function open(opts){
       if(under.has(i)) c += ' under';
       if(shot) c += sunkK.size && under.has(i) && !own ? ' sunk' : isShip ? ' hit' : ' miss';
       if(i===lastIdx) c += ' last';
-      h += aim && !shot ? `<button type="button" class="${c}" style="${pos}" data-fire="${i}" aria-label="Row ${Math.floor(i/N)+1}, column ${i%N+1}"></button>` : `<div class="${c}" style="${pos}"></div>`;
+      h += place ? `<button type="button" class="${c}" style="${pos}" data-place="${i}" aria-label="Row ${Math.floor(i/N)+1}, column ${i%N+1}${isShip ? ', ' + FLEET[+shipAt(ships, i).slice(1)][0] : ''}"></button>`
+         : aim && !shot ? `<button type="button" class="${c}" style="${pos}" data-fire="${i}" aria-label="Row ${Math.floor(i/N)+1}, column ${i%N+1}"></button>` : `<div class="${c}" style="${pos}"></div>`;
     }
     return h + '</div>';
   }
@@ -218,7 +282,7 @@ function open(opts){
       const ready = d.ready && d.ready[s];
       if(!ready){
         placing = placing || placeFleet();
-        return paint(`<div class="bs-setup">${grid('own-big', placing, {}, -1, false)}<div class="bs-side"><h2>Place your brownie fleet</h2><p>Tap Shuffle until you like where they are. ${esc(opp.name)} can’t see them.</p>
+        return paint(`<div class="bs-setup">${grid('own-big', placing, {}, -1, false, true)}<div class="bs-side"><h2>Place your brownie fleet</h2><p>${sel ? `Tap the water to move your ${FLEET[+sel.slice(1)][0]}. Tap it again to turn it.` : `Tap a ship, then tap the water to move it. Or tap Shuffle.`} ${esc(opp.name)} can’t see them.</p>${tip ? `<p class="bs-tip">${esc(tip)}</p>` : ''}
           ${fleetList(placing, {})}
           <button class="bs-btn" data-a="shuffle">Shuffle</button><button class="bs-btn gold" data-a="ready">Ready</button></div></div>`, '');
       }
@@ -267,8 +331,25 @@ function open(opts){
       if(why){ paint(`<h2>Can’t play right now</h2><p>${esc(why)}</p><button class="bs-btn" data-a="decline">Tell them no thanks</button><button class="bs-btn" data-a="close">Back</button>`); return; }
       await opts.api.update(id, {status:'setup', updated:Date.now()}); return;
     }
-    if(a==='shuffle'){ placing = placeFleet(); return render(); }
+    if(a==='shuffle'){ placing = placeFleet(); sel = null; tip = ''; return render(); }
     if(a==='ready'){ b.disabled = true; await opts.api.update(id, {['ships.'+s]:placing, ['ready.'+s]:true, updated:Date.now()}); return; }
+  });
+  /* Placing ships by hand: tap a ship to pick it, tap water to move it there (its front square goes where you tap,
+     nudged back inside the board if needed), tap the picked ship again to turn it. Ships can't overlap. */
+  body.addEventListener('click', e => {
+    const c = e.target.closest('[data-place]'); if(!c || !placing) return;
+    const i = +c.dataset.place, k = shipAt(placing, i); tip = '';
+    const fit = (cells, key) => cells && cells.every(x => x >= 0 && x < N*N) && !cells.some(x => { const o = shipAt(placing, x); return o && o!==key; });
+    const lay = (len, r, col, h) => { if(h) col = Math.min(col, N-len); else r = Math.min(r, N-len); return Array.from({length:len}, (_, j) => h ? r*N + col + j : (r+j)*N + col); };
+    if(k && k!==sel){ sel = k; return render(); }
+    if(!sel){ return; }
+    const cur0 = [...placing[sel]].sort((x,y) => x-y), len = cur0.length, h = len < 2 || cur0[1]-cur0[0]===1;
+    let next;
+    if(k===sel) next = lay(len, Math.floor(cur0[0]/N), cur0[0]%N, !h);           /* turn it */
+    else next = lay(len, Math.floor(i/N), i%N, h);                                  /* move it */
+    if(fit(next, sel)){ placing = Object.assign({}, placing, {[sel]: next}); }
+    else tip = k===sel ? 'No room to turn it here. Move it first.' : 'Another ship is in the way.';
+    render();
   });
   body.addEventListener('click', async e => {
     const c = e.target.closest('[data-fire]'); if(!c || busy || !d || d.status!=='play') return;

@@ -400,7 +400,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.62';   // bump on every change so Check for update can see it
+const VERSION = '1.63';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -523,7 +523,8 @@ const GAMES = [
   {id:'hopper', name:'Road Hopper', emoji:'🐥', blurb:'Cross the road and ride the logs.', par:2000},
   {id:'chase', name:'Cheese Chase', emoji:'🐭', blurb:'Eat the crumbs and dodge the cats in the maze.', par:2500},
   {id:'blocks', name:'Block Drop', emoji:'🧩', blurb:'Turn and stack falling blocks to clear rows.', par:4000},
-  {id:'flap', name:'Fudge Flight', emoji:'🍫', blurb:'Tap to flap Fudge through the gaps.', par:300}
+  {id:'flap', name:'Fudge Flight', emoji:'🍫', blurb:'Tap to flap Fudge through the gaps.', par:300},
+  {id:'dash', name:'Fudge Dash', emoji:'🟫', blurb:'Tap to jump Fudge over spikes, to the beat.', par:300}
 ];
 /* Which games kids can play: parents switch games off in Settings › Games (main.gamesOff = {id:true}). */
 const kidGames = () => GAMES.filter(g => !(main && main.gamesOff && main.gamesOff[g.id]));
