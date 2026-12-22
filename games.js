@@ -281,6 +281,80 @@ function snake(fx){
   return g;
 }
 
+/* ================= Fudge Flight (tap to flap) ================= */
+function flap(fx){
+  const GROUND = H - 26, PW = 30, SPACE = 118, FX = 64;
+  const FUDGE = [
+    spr(['....tttttttt....','...tTTtTTTttt...','..tTTtttTTtTTt..','..bbbbbbbbbbbb..','..bwwkbbbbwwkb..','..bwkkbbbbwkkb..','..bbbbbbbbbbbb..','..bbbmmmmmmbbb..','..bbbmrrrrmbbb..','..bbbbmmmmbbbb..','..dbbbbbbbbbbd..','...dddddddddd...'],
+      {t:'#b8693e', T:'#e09a6c', b:'#7a3c1f', d:'#55250f', w:'#ffffff', k:'#1a0a04', m:'#2b0c06', r:'#ff6f7d'}),
+  ];
+  const WING_UP = spr(['ww..','www.','.www','..ww'], {w:'#ffffff'}), WING_DN = spr(['..ww','.www','www.','ww..'], {w:'#ffffff'});
+  let y, vy, pipes, tick = 0, started = false, dead = 0, passed = 0, speed, gap, nextX, flapT = 0;
+  const g = {score:0, lives:null, over:false, pad:'tap', info:'', hint:'Tap anywhere to flap. Fly Fudge through the gaps. Every 10 gaps it gets faster.'};
+  const P = Parts();
+  function reset(){ y = H*0.42; vy = 0; pipes = []; speed = 1.45; gap = 96; nextX = W + 30; passed = 0; started = false; g.info = ''; }
+  reset();
+  g._peek = () => ({y, vy, gap, pipes, FX, PW});   /* for automated tests */
+  function addPipe(){ const top = 34 + rnd(GROUND - gap - 68); pipes.push({x:nextX, top, done:false}); nextX += SPACE; }
+  const hit = (px, top) => { const fx0 = FX - 10, fx1 = FX + 10, fy0 = y - 8, fy1 = y + 8;
+    if(fx1 < px || fx0 > px + PW) return false; return fy0 < top || fy1 > top + gap; };
+  g.update = inp => {
+    tick++; P.step();
+    if(dead){ if(--dead === 0) g.over = true; vy = Math.min(vy + .35, 7); y = Math.min(GROUND - 8, y + vy); return; }
+    const tapped = inp.tap.some(k => k==='fire' || k==='up');
+    if(!started){ y = H*0.42 + Math.sin(tick/12)*4; if(tapped) started = true; else return; }
+    if(tapped){ vy = -4.1; flapT = 10; SFX.hop(); }
+    if(flapT) flapT--;
+    vy = Math.min(vy + .24, 6.2); y += vy;
+    if(y < 8){ y = 8; vy = 0; }
+    while(nextX - speed < W + PW + 40) addPipe();
+    nextX -= speed;
+    for(const pp of pipes){
+      pp.x -= speed;
+      if(!pp.done && pp.x + PW < FX - 10){ pp.done = true; passed++; g.score += 10; SFX.eat();
+        if(passed % 10 === 0){ speed = Math.min(2.6, speed + .22); gap = Math.max(74, gap - 5); g.score += 25; SFX.level(); fx.msg('Faster! +25'); } }
+    }
+    while(pipes.length && pipes[0].x < -PW - 4) pipes.shift();
+    if(y + 8 >= GROUND || pipes.some(pp => hit(pp.x, pp.top))){
+      SFX.squash(); fx.shake(8); P.burst(FX, y, '#e09a6c', 18, 2.2); dead = 55;
+    }
+  };
+  const BG = {};
+  const PIPE_COL = '#3dffc5', PIPE_EDGE = '#a8ffe9';
+  g.draw = c => {
+    bgCache(c, BG, 'b', x => {
+      const gr = x.createLinearGradient(0, 0, 0, GROUND); gr.addColorStop(0, '#07051a'); gr.addColorStop(1, '#2a0d3d'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+      for(let i = 0; i < 40; i++){ x.fillStyle = `rgba(255,255,255,${.25 + (i%3)*.2})`; x.fillRect((i*53)%W, (i*37)%(GROUND-60), 1, 1); }
+      halo(x, '#ff3cc8', 6); x.fillStyle = '#ff3cc8'; x.beginPath(); x.arc(186, 64, 18, 0, 7); x.fill(); noHalo(x);
+      x.fillStyle = '#1a0628'; for(let i = 0; i < 9; i++){ const bx = i*30 - 4, bh = 24 + ((i*17)%30); x.fillRect(bx, GROUND - bh, 26, bh); }
+      synthFloor(x, GROUND, 'rgba(255,60,200,.55)');
+      halo(x, '#ff3cc8', 5); x.strokeStyle = '#ff3cc8'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, GROUND); x.lineTo(W, GROUND); x.stroke(); noHalo(x);
+    });
+    const k = c.getTransform().a;
+    c.save(); c.shadowColor = PIPE_COL; c.shadowBlur = 6*k;
+    for(const pp of pipes){
+      const bot = pp.top + gap;
+      c.fillStyle = 'rgba(61,255,197,.18)'; c.strokeStyle = PIPE_COL; c.lineWidth = 1.2;
+      c.fillRect(pp.x, -2, PW, pp.top + 2); c.strokeRect(pp.x + .6, -2, PW - 1.2, pp.top + 1.4);
+      c.fillRect(pp.x, bot, PW, GROUND - bot); c.strokeRect(pp.x + .6, bot + .6, PW - 1.2, GROUND - bot);
+      c.fillStyle = 'rgba(61,255,197,.35)'; c.strokeStyle = PIPE_EDGE;
+      c.fillRect(pp.x - 3, pp.top - 9, PW + 6, 9); c.strokeRect(pp.x - 2.4, pp.top - 8.4, PW + 4.8, 7.8);
+      c.fillRect(pp.x - 3, bot, PW + 6, 9); c.strokeRect(pp.x - 2.4, bot + .6, PW + 4.8, 7.8);
+    }
+    c.restore();
+    const tilt = dead ? 1.2 : clamp(vy / 8, -.45, .9);
+    c.save(); c.translate(FX, y); c.rotate(tilt); c.imageSmoothingEnabled = false;
+    const wing = (flapT > 5 || (!started && tick % 20 < 10)) ? WING_UP : WING_DN;
+    c.drawImage(wing, -16, -3, 6, 6); c.drawImage(FUDGE[0], -12, -9, 24, 18);
+    if(dead && tick % 8 < 4){ c.globalCompositeOperation = 'lighter'; c.drawImage(FUDGE[0], -12, -9, 24, 18); }
+    c.restore();
+    if(!started && !dead) glowText(c, 'Tap to flap', W/2, H*0.62, '#ffc93c', 14);
+    if(started && !dead) glowText(c, String(passed), W/2, 40, '#ffffff', 26);
+    P.draw(c);
+  };
+  return g;
+}
+
 /* ================= Brick Breaker ================= */
 function bricks(fx){
   const BW = 16, BH = 8, COLS = 14, X0 = 8, FW = COLS*BW, Y0 = 34, PY = 296;
@@ -1109,8 +1183,8 @@ function blocks(fx){
   return g;
 }
 
-const MAKE = {snake, bricks, blasters, hopper, chase, blocks};
-const NAMES = {snake:'Snake', bricks:'Brick Breaker', blasters:'Space Blasters', hopper:'Road Hopper', chase:'Cheese Chase', blocks:'Block Drop'};
+const MAKE = {snake, bricks, blasters, hopper, chase, blocks, flap};
+const NAMES = {snake:'Snake', bricks:'Brick Breaker', blasters:'Space Blasters', hopper:'Road Hopper', chase:'Cheese Chase', blocks:'Block Drop', flap:'Fudge Flight'};
 
 /* ---------------- shell: overlay, input, loop ---------------- */
 const CSS = `
@@ -1222,7 +1296,7 @@ function open(opts){
     if(g && state!=='play') g.draw(c); };
   const fresh = () => { g = MAKE[opts.game](fx); inp.tap.length = 0; inp.held = {}; inp.px = null; acc = 0; lastHud = ''; drag = null; padId = null; fireId = null; root.querySelectorAll('.dn').forEach(x => x.classList.remove('dn'));
     q('.g-dpad').className = 'g-dpad' + (g.pad==='lrfire' ? ' lr' : ''); q('.g-dpad .u').hidden = q('.g-dpad .d').hidden = g.pad==='lrfire';
-    q('.g-fire').style.display = g.pad==='lrfire' || g.pad==='dpadfire' ? '' : 'none'; q('.g-fire').textContent = g.fireLabel || 'Fire'; fit(); };
+    q('.g-pad').style.display = g.pad==='tap' ? 'none' : ''; q('.g-fire').style.display = g.pad==='lrfire' || g.pad==='dpadfire' ? '' : 'none'; q('.g-fire').textContent = g.fireLabel || 'Fire'; fit(); };
   let shownAt = 0;
   const show = html => { panel.innerHTML = `<div class="g-card">${html}</div>`; panel.classList.add('on'); panel.scrollTop = 0; shownAt = performance.now(); };
   const hide = () => { panel.classList.remove('on'); panel.innerHTML = ''; };
@@ -1305,6 +1379,7 @@ function open(opts){
   const swipes = new Map(), AGAIN = 40;
   root.addEventListener('pointerdown', e => {
     if(e.target.closest('.g-bar,.g-dpad,.g-fire,.g-panel')) return;
+    if(g.pad==='tap'){ e.preventDefault(); if(state==='play') inp.tap.push('fire'); return; }
     if(g.pad==='dpad'){ e.preventDefault(); swipes.set(e.pointerId, {x:e.clientX, y:e.clientY, last:null, onCanvas:!!e.target.closest('canvas')}); return; }
     if(drag) return;
     e.preventDefault();
