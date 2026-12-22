@@ -400,7 +400,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.60';   // bump on every change so Check for update can see it
+const VERSION = '1.61';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -600,7 +600,7 @@ function loadGames(){
   if(window.EPGames) return Promise.resolve();
   return gamesLoading = gamesLoading || new Promise((res,rej) => { const sc = document.createElement('script'); sc.src = 'games.js?v='+VERSION; sc.onload = res; sc.onerror = () => { gamesLoading = null; sc.remove(); rej(); }; document.head.appendChild(sc); });
 }
-/* ---------- Battleship: two players on their own devices (battle.js) ---------- */
+/* ---------- Fudge Fleet (Battleship-style): two players on their own devices (battle.js) ---------- */
 const BS_PTS = 3;   /* points for a kid who wins */
 const bsOn = () => !(main && main.gamesOff && main.gamesOff.battleship);
 let bsLoading = null, bsWatch = null;
@@ -612,21 +612,21 @@ const bsPeople = () => [...Object.entries(KIDS).map(([who,k]) => ({who, name:k.n
 function bsMe(){ const r = role(), p = KIDS[r] || PARENTS[r]; return p ? {who:r, name:p.name} : null; }
 function openBattle(battle){
   const me = bsMe(); if(!me) return;
-  if(!store || !store.battle) return toast('Battleship needs sync to be connected.');
+  if(!store || !store.battle) return toast('Fudge Fleet needs sync to be connected.');
   const kid = !!KIDS[me.who];
   let pending = 0;
   const bank = () => (main && main.gameTime && main.gameTime[me.who]) || 0;
   const flush = () => { const n = Math.floor(pending); if(n<1) return; pending -= n; main.gameTime[me.who] = bank()-n; run(store.apply({set:{['gameTime.'+me.who]:INC(-n)}})); };
   loadBattle().then(() => window.EPBattle.open({ me, people: bsPeople(), api: store.battle, battle,
-    canStart: () => !bsOn() ? 'Battleship is turned off.' : kid && gameSecs(me.who) <= 0 ? 'You need game time to play. Earn some from the Earn list.' : '',
+    canStart: () => !bsOn() ? 'Fudge Fleet is turned off.' : kid && gameSecs(me.who) <= 0 ? 'You need game time to play. Earn some from the Earn list.' : '',
     time: kid ? { left: () => Math.max(0, bank()-pending), spend: sec => { if(bank()-pending <= 0) return; pending += sec; if(pending >= 15) flush(); }, flush } : null,
     onWin: oppName => {
       if(!kid) return 0;
-      run(store.apply({set:{['balances.'+me.who]:INC(BS_PTS)}, addLog:[{kid:me.who, id:uid(), entry:{pts:BS_PTS, label:`Won Battleship against ${oppName}`, emoji:'⚓', by:'game', ts:Date.now(), type:'bonus'}}]}));
+      run(store.apply({set:{['balances.'+me.who]:INC(BS_PTS)}, addLog:[{kid:me.who, id:uid(), entry:{pts:BS_PTS, label:`Won Fudge Fleet against ${oppName}`, emoji:'⚓', by:'game', ts:Date.now(), type:'bonus'}}]}));
       return BS_PTS;
     },
     onClose: () => render()
-  })).catch(() => toast('Couldn\u2019t load Battleship. Check the connection and try again.'));
+  })).catch(() => toast('Couldn\u2019t load Fudge Fleet. Check the connection and try again.'));
 }
 function bsStartWatch(){
   if(bsWatch || !store || !store.battle || !main) return;
@@ -1110,7 +1110,7 @@ function kidView(kid){
     body = `<h2>Games</h2><div class="gtime${secs?'':' none'}"><b>${secs ? fmtGame(secs) : 'No game time'}</b><span>${secs ? 'of game time to play' : 'Earn some from the Earn list. Look for the 🎮.'}</span></div>
       <div class="list">${kidGames().map(g => `<div class="row"><span class="emo">${g.emoji}</span><div class="grow"><div class="label">${g.name}</div><div class="sub">${gameBlurb(g)}</div><div class="sub">${monthBest(monthKey(),g.id,kid) ? `Your best this month: ${monthBest(monthKey(),g.id,kid).toLocaleString()}, worth ${gamePct(g,monthBest(monthKey(),g.id,kid))} toward your game score` : `No score yet this month. Score ${g.par.toLocaleString()} to get 100.`}</div>${dadBest(monthKey(),g.id) ? `<div class="sub dadline">${beatDad(monthKey(),g.id,kid) ? `🏅 You beat Dad\u2019s ${dadBest(monthKey(),g.id).toLocaleString()} this month!` : `Dad\u2019s best this month: ${dadBest(monthKey(),g.id).toLocaleString()}. Beat it for +${BEAT_PTS} points!`}</div>` : ''}</div>
         ${secs ? `<button class="btn gold small" data-act="play" data-id="${g.id}">Play</button>` : ''}</div>`).join('') || '<div class="empty">No games are turned on right now.</div>'}</div>
-      ${bsOn() ? `<h2>Two players</h2><div class="list"><div class="row"><span class="emo">⚓</span><div class="grow"><div class="label">Battleship</div><div class="sub">Play your brother, sister, mom or dad on their own device. Win and get ${BS_PTS} points.</div></div>${secs ? '<button class="btn gold small" data-act="battle">Play</button>' : ''}</div></div>` : ''}
+      ${bsOn() ? `<h2>Two players</h2><div class="list"><div class="row"><span class="emo">⚓</span><div class="grow"><div class="label">Fudge Fleet</div><div class="sub">Sink the other player’s brownie ships. Play your brother, sister, mom or dad on their own device. Win and get ${BS_PTS} points.</div></div>${secs ? '<button class="btn gold small" data-act="battle">Play</button>' : ''}</div></div>` : ''}
       <h2>${monthName(monthKey())} game score</h2>
       <div class="race">${Object.keys(KIDS).map(k => `<div class="k-${k}${k===kid?' me':''}"><span>${KIDS[k].name}</span><b>${monthTotal(monthKey(),k)}</b></div>`).join('')}</div>
       <details class="howto"${ui.howto===false ? '' : ' open'} ontoggle="ui.howto=this.open"><summary>How games and points work</summary>
@@ -1379,7 +1379,7 @@ function settingsView(){
     <h2>Rewards</h2><div class="list">${row('data-act="cashrate"', 'Cash-out rate', 'Kids can trade points for dollars', `${cashRate()} pts = $1`)}</div>
     <p class="soft hint">Activities and prizes are edited where you use them: tap Edit next to Quick award or Prizes on the Kids tab.</p>
     <h2>Games</h2><div class="list">
-      ${bsOn() ? row('data-act="battle"', 'Play Battleship', 'Challenge a kid or the other parent on their device', null) : ''}
+      ${bsOn() ? row('data-act="battle"', 'Play Fudge Fleet', 'Brownie battleships: challenge a kid or the other parent on their device', null) : ''}
       ${row('data-act="gamesel"', 'Games kids can play', 'Choose which games show up for the kids', kidGames().length===GAMES.length && bsOn() ? 'All' : (kidGames().length + (bsOn()?1:0))+' of '+(GAMES.length+1))}
       ${row('data-act="setup" data-id="gtime"', 'Game time', gt.length ? `${gt.length} ${gt.length===1 ? 'activity gives' : 'activities give'} game time` : 'No activities give game time yet')}
       ${row('data-act="setup" data-id="tests"', role()==='dad' ? 'Play or test a game' : 'Test a game', role()==='dad' ? (dadOn() ? 'Set this month’s scores for the kids to beat' : 'Scores to beat start December 1') : `${GAMES.length} games, no timer, scores not saved`)}</div>
@@ -1393,7 +1393,7 @@ function settingsView(){
 function gameSelSheet(){
   const off = (main && main.gamesOff) || {};
   openSheet(`<h3>Games kids can play</h3><p class="soft">Turned-off games don’t show up for the kids and don’t count toward the monthly game score. You can still test every game.</p>
-    <div class="list checks">${[...GAMES, {id:'battleship', emoji:'⚓', name:'Battleship (2 players)'}].map(g => `<label><input type="checkbox" name="g_${g.id}"${off[g.id] ? '' : ' checked'}><span class="emo">${g.emoji}</span><span class="grow">${g.name}</span></label>`).join('')}</div>
+    <div class="list checks">${[...GAMES, {id:'battleship', emoji:'⚓', name:'Fudge Fleet (2 players)'}].map(g => `<label><input type="checkbox" name="g_${g.id}"${off[g.id] ? '' : ' checked'}><span class="emo">${g.emoji}</span><span class="grow">${g.name}</span></label>`).join('')}</div>
     <div class="msg"></div>
     <div class="acts2"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Save</button></div>`,
     f => {
