@@ -400,7 +400,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.61';   // bump on every change so Check for update can see it
+const VERSION = '1.62';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -601,7 +601,7 @@ function loadGames(){
   return gamesLoading = gamesLoading || new Promise((res,rej) => { const sc = document.createElement('script'); sc.src = 'games.js?v='+VERSION; sc.onload = res; sc.onerror = () => { gamesLoading = null; sc.remove(); rej(); }; document.head.appendChild(sc); });
 }
 /* ---------- Fudge Fleet (Battleship-style): two players on their own devices (battle.js) ---------- */
-const BS_PTS = 3;   /* points for a kid who wins */
+const BS_PTS = 1;   /* points for a kid who wins */
 const bsOn = () => !(main && main.gamesOff && main.gamesOff.battleship);
 let bsLoading = null, bsWatch = null;
 function loadBattle(){
@@ -1110,7 +1110,7 @@ function kidView(kid){
     body = `<h2>Games</h2><div class="gtime${secs?'':' none'}"><b>${secs ? fmtGame(secs) : 'No game time'}</b><span>${secs ? 'of game time to play' : 'Earn some from the Earn list. Look for the 🎮.'}</span></div>
       <div class="list">${kidGames().map(g => `<div class="row"><span class="emo">${g.emoji}</span><div class="grow"><div class="label">${g.name}</div><div class="sub">${gameBlurb(g)}</div><div class="sub">${monthBest(monthKey(),g.id,kid) ? `Your best this month: ${monthBest(monthKey(),g.id,kid).toLocaleString()}, worth ${gamePct(g,monthBest(monthKey(),g.id,kid))} toward your game score` : `No score yet this month. Score ${g.par.toLocaleString()} to get 100.`}</div>${dadBest(monthKey(),g.id) ? `<div class="sub dadline">${beatDad(monthKey(),g.id,kid) ? `🏅 You beat Dad\u2019s ${dadBest(monthKey(),g.id).toLocaleString()} this month!` : `Dad\u2019s best this month: ${dadBest(monthKey(),g.id).toLocaleString()}. Beat it for +${BEAT_PTS} points!`}</div>` : ''}</div>
         ${secs ? `<button class="btn gold small" data-act="play" data-id="${g.id}">Play</button>` : ''}</div>`).join('') || '<div class="empty">No games are turned on right now.</div>'}</div>
-      ${bsOn() ? `<h2>Two players</h2><div class="list"><div class="row"><span class="emo">⚓</span><div class="grow"><div class="label">Fudge Fleet</div><div class="sub">Sink the other player’s brownie ships. Play your brother, sister, mom or dad on their own device. Win and get ${BS_PTS} points.</div></div>${secs ? '<button class="btn gold small" data-act="battle">Play</button>' : ''}</div></div>` : ''}
+      ${bsOn() ? `<h2>Two players</h2><div class="list"><div class="row"><span class="emo">⚓</span><div class="grow"><div class="label">Fudge Fleet</div><div class="sub">Sink the other player’s brownie ships. Play your brother, sister, mom or dad on their own device. Win and get ${BS_PTS} ${BS_PTS===1 ? 'point' : 'points'}.</div></div>${secs ? '<button class="btn gold small" data-act="battle">Play</button>' : ''}</div></div>` : ''}
       <h2>${monthName(monthKey())} game score</h2>
       <div class="race">${Object.keys(KIDS).map(k => `<div class="k-${k}${k===kid?' me':''}"><span>${KIDS[k].name}</span><b>${monthTotal(monthKey(),k)}</b></div>`).join('')}</div>
       <details class="howto"${ui.howto===false ? '' : ' open'} ontoggle="ui.howto=this.open"><summary>How games and points work</summary>

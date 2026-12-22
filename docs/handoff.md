@@ -3,9 +3,10 @@
 _Rewrite this file at the end of every session. Keep it to what the next session needs: current state, anything half-done, known problems. Old detail belongs in git history, not here._
 
 **Last updated:** 2026-12-22
-**Live version:** 1.61
+**Live version:** 1.62
 
 ## Current state
+- v1.62: Fudge Fleet ships redrawn as white boats carrying brownies (owner said the faced brownie squares looked like poop). Winning kid now gets 1 point (BS_PTS 1). Same battle.js as Brownie Points 1.14.
 - v1.61: Battleship renamed **Fudge Fleet** (owner asked). Brownie ships in Fudge's style (rows of square brownies, Fudge face on the front; Mega Brownie 4, Fudge Cruiser 3, Choco Sub 3, Little Bite 2). Landscape: boards side by side, fits a phone without scrolling. Same battle.js as Brownie Points 1.13. Ids unchanged (`battleship`, `battles/`).
 - v1.60: two-player Battleship on separate devices (`battle.js`, same file as Brownie Points). Data in `family/main/battles/<id>`. Kids need game time and it counts down while playing; winning kid gets 3 points. Parents play from Settings › Games › Play Battleship; invites show as a banner on the other device. Can be switched off in Games kids can play. Fudge Flight par raised to 300.
 - v1.59: new game Fudge Flight (id 'flap', tap to flap, par 150; games.js pad type 'tap'). Settings › Games › Games kids can play lets parents switch games off (`main.gamesOff`, `kidGames()`): hidden from the kids and left out of the monthly game score; parents can still test all. Same change as Brownie Points 1.11.

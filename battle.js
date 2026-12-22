@@ -14,14 +14,19 @@
 'use strict';
 const N = 8, FLEET = [['Mega Brownie',4],['Fudge Cruiser',3],['Choco Sub',3],['Little Bite',2]];
 const STALE = 6*3600e3;
-const FACE = `<svg viewBox="0 0 40 34" aria-hidden="true"><g stroke="#2a0f06" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
-  <ellipse cx="13" cy="12" rx="7" ry="8.5" fill="#fff"/><ellipse cx="28" cy="12.5" rx="7" ry="8.5" fill="#fff"/>
-  <path d="M9 30q11 7 22-1q-1-5-11-5t-11 6z" fill="#3a120a"/></g>
-  <circle cx="15" cy="14" r="3.6" fill="#1a0904"/><circle cx="30" cy="14.5" r="3.6" fill="#1a0904"/>
-  <circle cx="16.3" cy="12.4" r="1.2" fill="#fff"/><circle cx="31.3" cy="12.9" r="1.2" fill="#fff"/>
-  <path d="M15 31q5 2.5 10 0q-1.5-3-5-3t-5 3z" fill="#f06e7e"/></svg>`;
-const FACE_SUNK = `<svg viewBox="0 0 40 34" aria-hidden="true"><g stroke="#2a0f06" stroke-width="2.6" stroke-linecap="round" fill="none">
-  <path d="M8 7l10 10M18 7L8 17M23 7l10 10M33 7L23 17"/><path d="M12 28q8-5 16 0"/></g></svg>`;
+/* A brownie ship: a white boat (outlined like Fudge's gloves and sneakers) carrying one crackly brownie per square. */
+function shipSVG(L, v){
+  const W = L*100, B = (x) => `<g transform="translate(${x} 22)"><rect width="56" height="56" rx="5" fill="#8b3b1d"/>
+    <path d="M0 18 L0 5 Q0 0 5 0 H51 Q56 0 56 5 V18 L44 14 L33 19 L21 13 L10 18 Z" fill="#c4643a"/>
+    <path d="M14 6 L24 9 M34 5 L44 8 M26 13 L30 16" stroke="#e79a6c" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle cx="14" cy="34" r="3.5" fill="#5c2410"/><circle cx="38" cy="30" r="3" fill="#5c2410"/><circle cx="27" cy="45" r="3.5" fill="#5c2410"/><circle cx="45" cy="46" r="2.8" fill="#5c2410"/>
+    <rect width="56" height="56" rx="5" fill="none" stroke="#2a0f06" stroke-width="4"/></g>`;
+  let g = `<path d="M10 6 H${W-62} Q${W-22} 8 ${W-3} 50 Q${W-22} 92 ${W-62} 94 H10 Q4 94 4 86 V14 Q4 6 10 6 Z" fill="#fff8ee" stroke="#2a0f06" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M10 13 H${W-62} Q${W-30} 15 ${W-14} 46" fill="none" stroke="#e8577f" stroke-width="5" stroke-linecap="round"/>`;
+  for(let i = 0; i < L; i++) g += B(i*100 + 14 - (i===L-1 ? 14 : 0));
+  return v ? `<svg viewBox="0 0 100 ${W}" preserveAspectRatio="none" aria-hidden="true"><g transform="rotate(90) translate(0 -100)">${g}</g></svg>`
+           : `<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`;
+}
 const esc = s => String(s==null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const sideOf = (d, who) => d && d.a && d.a.who===who ? 'a' : d && d.b && d.b.who===who ? 'b' : null;
@@ -73,19 +78,8 @@ const CSS = `
 #ep-bs .small .bs-c{border-radius:3px;font-size:clamp(9px,2.6vmin,14px)}
 #ep-bs .bs-c{position:relative;z-index:2;min-width:0;min-height:0}
 #ep-bs .bs-c.under{background:transparent}
-#ep-bs .bs-ship{z-index:1;pointer-events:none;position:relative;display:grid;gap:3px;min-width:0;min-height:0}
-#ep-bs .bs-ship.v{grid-auto-flow:row}
-#ep-bs .bs-ship:not(.v){grid-auto-flow:column;grid-auto-columns:1fr}
-#ep-bs .bs-ship.v{grid-auto-rows:1fr}
-#ep-bs .small .bs-ship{gap:2px}
-#ep-bs .seg{position:relative;min-width:0;min-height:0;border:2.2px solid #2a0f06;border-radius:24%;overflow:hidden;
-  background:radial-gradient(circle at 28% 22%,#f0b48a 0 9%,transparent 10%),radial-gradient(circle at 70% 18%,#e8a57a 0 7%,transparent 8%),
-    radial-gradient(circle at 45% 70%,#5a2a12 0 7%,transparent 8%),radial-gradient(circle at 78% 62%,#5a2a12 0 6%,transparent 7%),radial-gradient(circle at 22% 80%,#5a2a12 0 5%,transparent 6%),
-    linear-gradient(180deg,#c97d4d 0 36%,#2a0f06 36% 39%,#7c3a1c 39% 100%);
-  box-shadow:0 2px 0 rgba(0,0,0,.35)}
-#ep-bs .small .seg{border-width:1.4px}
-#ep-bs .seg .face{position:absolute;left:8%;right:8%;top:30%;bottom:6%;display:block}
-#ep-bs .seg .face svg{width:100%;height:100%;display:block}
+#ep-bs .bs-ship{z-index:1;pointer-events:none;position:relative;min-width:0;min-height:0;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+#ep-bs .bs-ship svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ep-bs .bs-ship.gone{filter:grayscale(.6) brightness(.55)}
 #ep-bs .bs-c.hit.under,#ep-bs .bs-c.sunk.under{background:transparent}
 #ep-bs .bs-c.hit.under::after,#ep-bs .bs-c.sunk.under::after{content:'';width:46%;height:46%;border-radius:50%;background:#ff6b3d;box-shadow:0 0 0 2px #fff,0 0 8px #ff6b3d}
@@ -193,7 +187,7 @@ function open(opts){
     for(const k of showK){
       const c = [...ships[k]].sort((x,y) => x-y), v = c.length > 1 && c[1]-c[0]===N, r = Math.floor(c[0]/N)+1, col = c[0]%N+1;
       const area = v ? `grid-row:${r}/span ${c.length};grid-column:${col}` : `grid-row:${r};grid-column:${col}/span ${c.length}`;
-      h += `<div class="bs-ship${v ? ' v' : ''}${sunkK.has(k) ? ' gone' : ''}" style="${area}">${c.map((_, j) => `<span class="seg">${j===0 ? `<span class="face">${sunkK.has(k) ? FACE_SUNK : FACE}</span>` : ''}</span>`).join('')}</div>`;
+      h += `<div class="bs-ship${v ? ' v' : ''}${sunkK.has(k) ? ' gone' : ''}" style="${area}">${shipSVG(c.length, v)}</div>`;
     }
     for(let i = 0; i < N*N; i++){
       const shot = shots && shots[i], isShip = cells.has(i), pos = `grid-row:${Math.floor(i/N)+1};grid-column:${i%N+1}`;
@@ -235,7 +229,7 @@ function open(opts){
       const myTurn = d.status==='play' && d.turn===s;
       const last = d.last || {};
       const top = d.status==='done'
-        ? (d.winner===s ? `<div class="bs-big">🏆</div><h2>You won!</h2>${d.prize && d.prize[s] ? `<p>+${d.prize[s]} points</p>` : ''}` : `<div class="bs-big">⚓</div><h2>${esc(opp.name)} won</h2><p>Good game! Try again soon.</p>`)
+        ? (d.winner===s ? `<div class="bs-big">🏆</div><h2>You won!</h2>${d.prize && d.prize[s] ? `<p>+${d.prize[s]} ${d.prize[s]===1 ? 'point' : 'points'}</p>` : ''}` : `<div class="bs-big">⚓</div><h2>${esc(opp.name)} won</h2><p>Good game! Try again soon.</p>`)
         : `<div class="bs-turn${myTurn ? ' me' : ''}">${myTurn ? 'Your turn: tap a square to fire' : esc(opp.name) + '’s turn'}</div>`;
       const timeLine = opts.time && d.status==='play' ? `<p class="bs-lab">Game time left: ${fmt(opts.time.left())}${opts.time.left() <= 0 ? ' (finish this game)' : ''}</p>` : '';
       return paint(`${top}<div class="bs-note">${esc(note)}</div>
