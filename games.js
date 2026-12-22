@@ -19,8 +19,8 @@ function auInit(){
   try{
     if(navigator.audioSession){ try{ navigator.audioSession.type = 'playback'; }catch(e){} }
     if(!AU.ctx){ const A = window.AudioContext || window.webkitAudioContext; if(!A) return; AU.ctx = new A(); AU.out = AU.ctx.createGain(); AU.out.gain.value = 2.4; AU.out.connect(AU.ctx.destination); }
-    if(AU.ctx.state !== 'running') AU.ctx.resume();
-    if(!AU.unlocked){ const b = AU.ctx.createBuffer(1, 1, 22050), src = AU.ctx.createBufferSource(); src.buffer = b; src.connect(AU.ctx.destination); src.start(0); AU.unlocked = true; }
+    if(AU.ctx.state !== 'running'){ const r = AU.ctx.resume(); if(r && r.catch) r.catch(() => {}); }
+    if(!AU.unlocked && AU.ctx.state === 'running'){ const b = AU.ctx.createBuffer(1, 1, 22050), src = AU.ctx.createBufferSource(); src.buffer = b; src.connect(AU.ctx.destination); src.start(0); AU.unlocked = true; }
     if(!navigator.audioSession && !AU.muted){
       if(!AU.el){ AU.el = new Audio(SILENCE); AU.el.loop = true; AU.el.setAttribute('playsinline',''); }
       const pr = AU.el.play(); if(pr && pr.catch) pr.catch(() => {});
@@ -81,6 +81,47 @@ SONGS.hanukkah = (() => {
   for(const r of roots) for(let k=0;k<8;k++) bass.push(r + (k%2 ? 19 : 12));
   return {lead, bass};
 })();
+/* Original 8-bar loops (written for this app), one per game, in eighth-note steps: a square or triangle lead,
+   a bouncing bass, and light drums (kick on 1 and 3, snare on 2 and 4, hats in between). */
+function loop8(bars, roots, o){
+  const lead = [], bass = [], drums = [];
+  for(const bar of bars) for(const [m,l] of bar){ lead.push([m,l]); for(let k=1;k<l;k++) lead.push(null); }
+  roots.forEach(r => { for(let k=0;k<8;k++){
+    bass.push(o.bass==='pump' ? r + 12 : o.bass==='walk' ? r + [12,19,24,19,12,19,24,22][k] : r + (k%2 ? 24 : 12));
+    drums.push(o.drums===false ? '' : (k%4===0 ? 'k' : '') + (k%4===2 ? 's' : '') + (k%2 ? 'h' : ''));
+  }});
+  return {lead, bass, drums, leadType:o.lead || 'square', bassType:o.bassType || 'triangle', leadVol:o.vol || .024, bassVol:.07, drumVol:.45};
+}
+/* Fudge Flight: bouncy and bright, C major */
+SONGS.flap = loop8([
+  [[72,1],[76,1],[79,2],[76,1],[79,1],[84,2]], [[83,1],[79,1],[74,2],[79,1],[83,1],[86,2]], [[84,1],[81,1],[76,2],[81,2],[79,2]], [[77,1],[76,1],[74,1],[72,1],[74,4]],
+  [[72,1],[76,1],[79,2],[81,1],[79,1],[76,2]], [[74,1],[79,1],[83,2],[81,1],[79,1],[77,2]], [[76,2],[77,1],[81,1],[79,2],[77,2]], [[74,2],[71,2],[72,4]]],
+  [48,43,45,41,48,43,41,43], {});
+/* Snake: a funky A-minor groove */
+SONGS.snake = loop8([
+  [[69,1],[0,1],[72,1],[69,1],[76,2],[74,1],[72,1]], [[71,1],[72,1],[71,1],[69,1],[67,2],[69,2]], [[74,1],[0,1],[77,1],[74,1],[81,2],[79,1],[77,1]], [[76,2],[75,1],[76,1],[71,4]],
+  [[69,1],[72,1],[76,1],[81,1],[79,2],[76,2]], [[77,1],[76,1],[74,1],[72,1],[74,2],[72,2]], [[71,1],[74,1],[79,1],[77,1],[76,2],[74,2]], [[76,2],[80,2],[83,2],[0,2]]],
+  [45,45,38,40,45,41,43,40], {bass:'walk'});
+/* Brick Breaker: upbeat D-major rock */
+SONGS.bricks = loop8([
+  [[74,2],[78,1],[81,1],[86,2],[81,2]], [[85,1],[81,1],[76,2],[81,2],[85,2]], [[83,2],[78,1],[83,1],[86,2],[85,1],[83,1]], [[81,2],[79,2],[78,2],[76,2]],
+  [[74,1],[78,1],[81,1],[78,1],[86,2],[85,2]], [[83,1],[81,1],[79,1],[78,1],[76,4]], [[79,2],[81,1],[83,1],[86,2],[83,2]], [[81,2],[85,2],[86,4]]],
+  [38,45,47,43,38,45,43,45], {bass:'pump', bassType:'square'});
+/* Space blasters: driving G minor */
+SONGS.blasters = loop8([
+  [[67,1],[70,1],[74,1],[70,1],[79,2],[77,1],[74,1]], [[75,2],[74,1],[70,1],[67,2],[70,2]], [[72,1],[77,1],[81,1],[77,1],[84,2],[81,2]], [[78,2],[81,2],[78,1],[74,1],[69,2]],
+  [[79,1],[79,1],[77,1],[79,1],[82,2],[79,2]], [[75,1],[77,1],[79,1],[75,1],[74,2],[70,2]], [[72,1],[75,1],[79,1],[84,1],[82,2],[79,2]], [[78,2],[74,2],[66,2],[69,2]]],
+  [43,39,41,38,43,39,36,38], {bass:'pump', bassType:'sawtooth'});
+/* Hopper: playful F major */
+SONGS.hopper = loop8([
+  [[77,1],[0,1],[77,1],[79,1],[81,2],[77,2]], [[79,1],[0,1],[79,1],[81,1],[82,2],[79,2]], [[81,1],[84,1],[81,1],[77,1],[74,2],[77,2]], [[82,2],[81,1],[79,1],[77,4]],
+  [[72,1],[77,1],[81,1],[84,1],[86,2],[84,2]], [[82,1],[81,1],[79,1],[76,1],[79,4]], [[77,1],[79,1],[81,1],[82,1],[84,2],[81,2]], [[79,2],[76,2],[77,4]]],
+  [41,36,38,34,41,36,34,36], {});
+/* Cheese Chase: sneaky E minor, tiptoeing */
+SONGS.chase = loop8([
+  [[64,1],[0,1],[67,1],[0,1],[71,1],[70,1],[69,1],[67,1]], [[64,1],[0,1],[67,1],[0,1],[72,2],[71,2]], [[69,1],[0,1],[72,1],[0,1],[76,1],[75,1],[74,1],[72,1]], [[71,2],[75,2],[78,2],[0,2]],
+  [[76,1],[74,1],[71,1],[67,1],[64,2],[67,2]], [[72,1],[71,1],[67,1],[64,1],[60,2],[64,2]], [[69,1],[72,1],[76,1],[79,1],[78,1],[76,1],[75,1],[72,1]], [[71,2],[66,2],[63,2],[0,2]]],
+  [40,36,45,47,40,36,45,47], {lead:'triangle', vol:.05, bass:'walk'});
 /* Fudge Dash: an original high-energy electro track (written for this app) in E minor, 140 bpm, in 16th-note steps.
    Four-on-the-floor kick, clap on 2 and 4, off-beat hats, a pumping saw bass that ducks under each kick,
    a catchy square-wave hook for four bars, then four bars of fast arpeggios; the last bar ends on a clap fill. */
@@ -104,15 +145,15 @@ SONGS.dash = (() => {
   }
   return {lead, bass, drums, leadType:'square', bassType:'sawtooth', leadVol:.03, bassVol:.045};
 })();
-function drum(kind, t){
+function drum(kind, t, v = 1){
   try{
     const x = AU.ctx;
     if(kind==='k'){ const o = x.createOscillator(), g = x.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t+.12);
-      g.gain.setValueAtTime(.32, t); g.gain.exponentialRampToValueAtTime(.001, t+.2); o.connect(g); g.connect(AU.out); o.start(t); o.stop(t+.22); return; }
+      g.gain.setValueAtTime(.32*v, t); g.gain.exponentialRampToValueAtTime(.001, t+.2); o.connect(g); g.connect(AU.out); o.start(t); o.stop(t+.22); return; }
     if(!noiseBuf){ noiseBuf = x.createBuffer(1, x.sampleRate, x.sampleRate); const ch = noiseBuf.getChannelData(0); for(let i=0;i<ch.length;i++) ch[i] = Math.random()*2-1; }
     const s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(), d = kind==='h' ? .05 : .14;
     s.buffer = noiseBuf; f.type = kind==='h' ? 'highpass' : 'bandpass'; f.frequency.value = kind==='h' ? 7000 : 1500;
-    g.gain.setValueAtTime(kind==='h' ? .05 : .11, t); g.gain.exponentialRampToValueAtTime(.001, t+d);
+    g.gain.setValueAtTime((kind==='h' ? .05 : .11)*v, t); g.gain.exponentialRampToValueAtTime(.001, t+d);
     s.connect(f); f.connect(g); g.connect(AU.out); s.start(t, Math.random()*.5); s.stop(t+d+.02);
   }catch(e){}
 }
@@ -128,7 +169,7 @@ function musicTick(name, step){
     const L = S.lead[MUS.k];
     if(L && L[0]) note(hz(L[0]), MUS.t, L[1]*step*.92, S.leadType || 'square', (S.leadVol || .028)*(L[2] ? .75 : 1));
     if(S.bass[MUS.k]) note(hz(S.bass[MUS.k]), MUS.t, step*.8, S.bassType || 'triangle', S.bassVol || .09);
-    if(S.drums) for(const ch of S.drums[MUS.k]) drum(ch, MUS.t);
+    if(S.drums) for(const ch of S.drums[MUS.k]) drum(ch, MUS.t, S.drumVol);
     MUS.t += step; MUS.k = (MUS.k+1) % S.lead.length;
   }
 }
@@ -253,7 +294,7 @@ function snake(fx){
   const APPLE = spr(['....gg....','...g......','..rrrrrr..','.rrwrrrrr.','.rwrrrrrr.','.rrrrrrrr.','.rrrrrrrr.','.drrrrrrd.','..drrrrd..','...dddd...'], {r:'#ff4d5a', d:'#c32e45', w:'#ffb3b8', g:'#6fd36b'});
   const BUG = spr(['..k....k..','...k..k...','..pppppp..','.pwkppwkp.','.pppppppp.','kppyppyppk','.pppppppp.','kppyppyppk','..pppppp..','.k......k.'], {p:'#b388ff', y:'#ffd166', k:'#2a1f4f', w:'#fff'});
   let s, d, q, food, bonus = null, t = 0, step, level = 1, eaten = 0, walls = new Set(), dead = 0, tick = 0;
-  const g = {score:0, lives:null, over:false, pad:'dpad', info:'Level 1', hint:'Swipe or use the arrows to turn. Eat apples to grow, and grab the bonus bug before it leaves. Every 6 apples is a new level with a new maze.'};
+  const g = {score:0, lives:null, over:false, pad:'dpad', info:'Level 1', music:'snake', musicStep:() => .2, hint:'Swipe or use the arrows to turn. Eat apples to grow, and grab the bonus bug before it leaves. Every 6 apples is a new level with a new maze.'};
   const P = Parts(), key = (x,y) => x+','+y;
   function maze(n){
     const m = new Set(), add = (x,y) => m.add(key(x,y)), k = (n-1)%5;
@@ -327,8 +368,8 @@ function flap(fx){
       {t:'#b8693e', T:'#e09a6c', b:'#7a3c1f', d:'#55250f', w:'#ffffff', k:'#1a0a04', m:'#2b0c06', r:'#ff6f7d'}),
   ];
   const WING_UP = spr(['ww..','www.','.www','..ww'], {w:'#ffffff'}), WING_DN = spr(['..ww','.www','www.','ww..'], {w:'#ffffff'});
-  let y, vy, pipes, tick = 0, started = false, dead = 0, passed = 0, speed, gap, nextX, flapT = 0;
-  const g = {score:0, lives:null, over:false, pad:'tap', info:'', hint:'Tap anywhere to flap. Fly Fudge through the gaps. Every 10 gaps it gets faster.'};
+  let y, vy, py = 0, pipes, tick = 0, started = false, dead = 0, passed = 0, speed, gap, nextX, flapT = 0, moving = false;
+  const g = {score:0, lives:null, over:false, pad:'tap', info:'', music:'flap', musicStep:() => .17, hint:'Tap anywhere to flap. Fly Fudge through the gaps. Every 10 gaps it gets faster.'};
   const P = Parts();
   function reset(){ y = H*0.42; vy = 0; pipes = []; speed = 1.45; gap = 96; nextX = W + 30; passed = 0; started = false; g.info = ''; }
   reset();
@@ -338,9 +379,11 @@ function flap(fx){
     if(fx1 < px || fx0 > px + PW) return false; return fy0 < top || fy1 > top + gap; };
   g.update = inp => {
     tick++; P.step();
+    moving = false; py = y;
     if(dead){ if(--dead === 0) g.over = true; vy = Math.min(vy + .35, 7); y = Math.min(GROUND - 8, y + vy); return; }
     const tapped = inp.tap.some(k => k==='fire' || k==='up');
     if(!started){ y = H*0.42 + Math.sin(tick/12)*4; if(tapped) started = true; else return; }
+    py = y; moving = true;
     if(tapped){ vy = -4.1; flapT = 10; SFX.hop(); }
     if(flapT) flapT--;
     vy = Math.min(vy + .24, 6.2); y += vy;
@@ -359,7 +402,7 @@ function flap(fx){
   };
   const BG = {};
   const PIPE_COL = '#3dffc5', PIPE_EDGE = '#a8ffe9';
-  g.draw = c => {
+  const drawBG = c => {
     bgCache(c, BG, 'b', x => {
       const gr = x.createLinearGradient(0, 0, 0, GROUND); gr.addColorStop(0, '#07051a'); gr.addColorStop(1, '#2a0d3d'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
       for(let i = 0; i < 40; i++){ x.fillStyle = `rgba(255,255,255,${.25 + (i%3)*.2})`; x.fillRect((i*53)%W, (i*37)%(GROUND-60), 1, 1); }
@@ -368,10 +411,18 @@ function flap(fx){
       synthFloor(x, GROUND, 'rgba(255,60,200,.55)');
       halo(x, '#ff3cc8', 5); x.strokeStyle = '#ff3cc8'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, GROUND); x.lineTo(W, GROUND); x.stroke(); noHalo(x);
     });
-    const k = c.getTransform().a;
-    c.save(); c.shadowColor = PIPE_COL; c.shadowBlur = 6*k;
+  };
+  /* a = how far this frame is between physics steps: pipes and Fudge are drawn in between, so motion is smooth on 120 Hz screens */
+  g.draw = (c, a = 1) => {
+    drawBG(c);
+    const back = moving ? speed*(1 - a) : 0, fy = moving ? py + (y - py)*a : y;
+    c.save(); c.translate(back, 0);
     for(const pp of pipes){
       const bot = pp.top + gap;
+      /* soft glow: a wide faint outline under the sharp one (live canvas blur made iPads stutter) */
+      c.strokeStyle = 'rgba(61,255,197,.28)'; c.lineWidth = 4;
+      c.strokeRect(pp.x + .6, -2, PW - 1.2, pp.top + 1.4); c.strokeRect(pp.x + .6, bot + .6, PW - 1.2, GROUND - bot);
+      c.strokeRect(pp.x - 2.4, pp.top - 8.4, PW + 4.8, 7.8); c.strokeRect(pp.x - 2.4, bot + .6, PW + 4.8, 7.8);
       c.fillStyle = 'rgba(61,255,197,.18)'; c.strokeStyle = PIPE_COL; c.lineWidth = 1.2;
       c.fillRect(pp.x, -2, PW, pp.top + 2); c.strokeRect(pp.x + .6, -2, PW - 1.2, pp.top + 1.4);
       c.fillRect(pp.x, bot, PW, GROUND - bot); c.strokeRect(pp.x + .6, bot + .6, PW - 1.2, GROUND - bot);
@@ -381,7 +432,7 @@ function flap(fx){
     }
     c.restore();
     const tilt = dead ? 1.2 : clamp(vy / 8, -.45, .9);
-    c.save(); c.translate(FX, y); c.rotate(tilt); c.imageSmoothingEnabled = false;
+    c.save(); c.translate(FX, fy); c.rotate(tilt); c.imageSmoothingEnabled = false;
     const wing = (flapT > 5 || (!started && tick % 20 < 10)) ? WING_UP : WING_DN;
     c.drawImage(wing, -16, -3, 6, 6); c.drawImage(FUDGE[0], -12, -9, 24, 18);
     if(dead && tick % 8 < 4){ c.globalCompositeOperation = 'lighter'; c.drawImage(FUDGE[0], -12, -9, 24, 18); }
@@ -584,7 +635,7 @@ function bricks(fx){
   let px = W/2, balls = [], list = [], caps = [], beams = [], stage = 1, kind = 'static', stuck = true, hits = 0, shrunk = false, scroll = 0, drop = 0, dropT = 0, bonusT = 0, tick = 0, cool = 0, door = false;
   let pw_ = {};   /* active timed power-ups: letter -> frames left */
   const on = k => (pw_[k] || 0) > 0;
-  const g = {score:0, lives:3, over:false, pad:'lrfire', fireLabel:'Launch', info:'Stage 1', hint:'Drag your finger anywhere on the screen to move the paddle. Tap to launch the ball. Catch falling capsules for power-ups: wide paddle, multi-ball, slow ball, laser, catch, fireball, warp door, double points and extra life.'};
+  const g = {score:0, lives:3, over:false, pad:'lrfire', fireLabel:'Launch', info:'Stage 1', music:'bricks', musicStep:() => .17, hint:'Drag your finger anywhere on the screen to move the paddle. Tap to launch the ball. Catch falling capsules for power-ups: wide paddle, multi-ball, slow ball, laser, catch, fireball, warp door, double points and extra life.'};
   const P = Parts();
   const pw = () => (shrunk ? 26 : 40) + (on('W') ? 18 : 0);
   const bx = b => { let x = b.c*BW + (kind==='scroll' ? scroll*(b.r%2 ? 1 : -1) : 0); x = ((x % FW) + FW) % FW; return X0 + x; };
@@ -775,7 +826,7 @@ function blasters(fx){
   const DROPS = ['R','R','D','D','P','P','S','S','T','N','F','H'];
   let al, ox, oy, dir, stepT = 0, note = 0, frame = 0, wave = 1, px = W/2, shots = [], bombs = [], bunk = [], booms = [], ufo = null, ufoT = 0, hurt = 0, caps = [], cool = 0, bombT = 0, extra = false, tick = 0, pw_ = {};
   const on = k => (pw_[k] || 0) > 0;
-  const g = {score:0, lives:3, over:false, pad:'lrfire', fireLabel:'Fire', info:'Wave 1', hint:'Drag your finger anywhere on the screen to move. Your ship fires on its own while you drag. You can also use the arrows and hold Fire. Hide behind the shields. The red saucer, and sometimes an alien, drops capsules: rapid fire, triple shot, piercing laser, force field, freeze, smart bomb, shield repair and extra ship.'};
+  const g = {score:0, lives:3, over:false, pad:'lrfire', fireLabel:'Fire', info:'Wave 1', music:'blasters', musicStep:() => .15, hint:'Drag your finger anywhere on the screen to move. Your ship fires on its own while you drag. You can also use the arrows and hold Fire. Hide behind the shields. The red saucer, and sometimes an alien, drops capsules: rapid fire, triple shot, piercing laser, force field, freeze, smart bomb, shield repair and extra ship.'};
   const P = Parts(), PY = 288;
   function spawn(){
     al = []; for(let r=0;r<5;r++) for(let c=0;c<11;c++) al.push({c, r, alive:true});
@@ -933,7 +984,7 @@ function hopper(fx){
     {row:2, dir:1, sp:.55, w:70, n:3, kind:'log'}
   ];
   let lanes = {}, p, level = 1, far, dead = 0, deadKind = '', time = 0, filled = [0,0,0,0,0], fly = null, snap = null, tick = 0, anim = 0, from = null, face = 'up';
-  const g = {score:0, lives:3, over:false, pad:'dpad', info:'Level 1', hint:'Tap the arrows or swipe to hop. Dodge the traffic, ride the logs and turtles, and fill all five nests at the top before the timer runs out. Watch for turtles that dive.'};
+  const g = {score:0, lives:3, over:false, pad:'dpad', info:'Level 1', music:'hopper', musicStep:() => .19, hint:'Tap the arrows or swipe to hop. Dodge the traffic, ride the logs and turtles, and fill all five nests at the top before the timer runs out. Watch for turtles that dive.'};
   const P = Parts(), TMAX = 60*30;
   function build(){
     lanes = {}; const k = 1 + (level-1)*.14;
@@ -1118,7 +1169,7 @@ function chase(fx){
     CHEESE_C = '#ff4d6d'; DOT_C = ['#ffd84d','#fff2b0']; WALL = ['#3d7bff','#5f8dff','rgba(235,240,255,.75)']; SPIN = true;
   }
   let dots, left, pl, cats, level = 1, fright = 0, chain = 0, mode = 'scatter', modeT = 0, dead = 0, wait = 0, bonus = null, eaten = 0, tick = 0, want = null, extra = false, munch = 0;
-  const g = {score:0, lives:3, over:false, pad:'dpad', info:'Level 1', hint:'Swipe anywhere on the screen to steer (one swipe, one turn), or keep your thumb on the arrow pad and slide it. You can turn early: the mouse turns at the next corner. ' + (HANUKKAH ? 'Happy Hanukkah! Collect every gelt coin, and grab a jelly donut to chase the dreidels. Watch for the latke!' : 'Eat every crumb, and grab a big cheese to chase the cats.')};
+  const g = {score:0, lives:3, over:false, pad:'dpad', info:'Level 1', music:'chase', musicStep:() => .19, hint:'Swipe anywhere on the screen to steer (one swipe, one turn), or keep your thumb on the arrow pad and slide it. You can turn early: the mouse turns at the next corner. ' + (HANUKKAH ? 'Happy Hanukkah! Collect every gelt coin, and grab a jelly donut to chase the dreidels. Watch for the latke!' : 'Eat every crumb, and grab a big cheese to chase the cats.')};
   const P = Parts();
   function fill(){ dots = MAP.map(r => [...r].map(ch => ch==='.' || ch==='o' ? ch : '')); left = 150; eaten = 0; bonus = null; }
   function place(){
@@ -1633,7 +1684,9 @@ function open(opts){
   root.addEventListener('contextmenu', e => e.preventDefault());
   root.addEventListener('touchstart', e => { if(e.touches.length > 1) e.preventDefault(); }, {passive:false});
   root.addEventListener('dblclick', e => e.preventDefault());
-  root.addEventListener('pointerdown', () => { if(state==='play' || state==='ready') auInit(); }, true);
+  /* iPhone and iPad only let sound start from a finished tap (pointerup/touchend/click), not from a finger going down */
+  const unlock = () => { if(state==='play' || state==='ready' || state==='pause') auInit(); };
+  for(const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) root.addEventListener(ev, unlock, true);
   const vis = () => { if(document.hidden) pause(); };
   document.addEventListener('visibilitychange', vis); window.addEventListener('resize', fit);
   const ro = window.ResizeObserver ? new ResizeObserver(fit) : null; if(ro) ro.observe(stage);
