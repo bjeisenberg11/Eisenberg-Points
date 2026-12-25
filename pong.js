@@ -134,20 +134,21 @@ const CSS = `
 #ep-pong .pg-t{flex:1;font-size:19px;font-weight:600}
 #ep-pong .pg-stage{flex:1;position:relative;min-height:0;display:grid;place-items:center}
 #ep-pong canvas{display:block;touch-action:none}
-#ep-pong .pg-panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;background:rgba(11,13,28,.72)}
+#ep-pong .pg-panel{position:absolute;inset:0;display:none;align-items:flex-start;justify-content:center;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);overflow:auto;-webkit-overflow-scrolling:touch;background:rgba(11,13,28,.78);touch-action:pan-y}
 #ep-pong .pg-panel.on{display:flex}
-#ep-pong .pg-card{background:#171a36;border-radius:22px;padding:22px 18px;max-width:440px;width:100%;text-align:center;box-shadow:0 0 0 1.5px #2c3160 inset}
-#ep-pong h2{margin:6px 0 8px;font-size:24px}
-#ep-pong p{margin:6px 0;color:#c9cbe8}
-#ep-pong .big{font-size:54px;line-height:1.1}
+#ep-pong .pg-card{background:#171a36;border-radius:22px;padding:18px 16px 16px;max-width:420px;width:100%;margin:auto;text-align:center;box-shadow:0 0 0 1.5px #2c3160 inset}
+#ep-pong h2{margin:4px 0 6px;font-size:22px;line-height:1.2;font-weight:700;color:#fff;letter-spacing:0}
+#ep-pong p{margin:4px 0;font-size:15px;line-height:1.35;color:#c9cbe8}
+#ep-pong .big{font-size:40px;line-height:1.1}
 #ep-pong .pg-btn{display:block;width:100%;min-height:52px;border-radius:16px;background:#2c3160;margin-top:10px;font-size:18px;font-weight:600}
 #ep-pong .pg-btn.gold{background:#ffc93c;color:#231c4f}
-#ep-pong .pg-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-#ep-pong .pg-who{display:flex;align-items:center;justify-content:space-between;min-height:56px;border-radius:16px;background:#22264a;padding:0 16px;font-size:18px;text-align:left}
+#ep-pong .pg-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+#ep-pong .pg-who{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-radius:14px;background:#22264a;padding:0 14px;font-size:17px;font-weight:500;line-height:1.2;text-align:left}
 #ep-pong .pg-who span{color:#ffc93c;font-weight:600}
-#ep-pong .pg-h2{margin-top:20px}
-#ep-pong .pg-lvls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-#ep-pong .pg-lvls .pg-who{justify-content:center;padding:0 8px}
+#ep-pong .pg-h2{margin-top:18px;font-size:18px}
+#ep-pong .pg-lvls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+#ep-pong .pg-lvls .pg-who{flex-direction:column;justify-content:center;gap:2px;min-height:66px;padding:6px 4px;font-size:15px;text-align:center}
+#ep-pong .pg-lvls .pg-who i{font-style:normal;font-size:26px;line-height:1}
 #ep-pong .pg-code{display:flex;justify-content:center;gap:10px;margin:10px auto 14px;background:none;padding:0}
 #ep-pong .pg-code span{width:64px;height:64px;border-radius:16px;background:#22264a;display:grid;place-items:center;font-size:40px}
 #ep-pong .pg-code.big span{width:74px;height:74px;font-size:48px;background:#2c3160;box-shadow:0 0 0 2px #ffc93c inset}
@@ -534,7 +535,7 @@ function open(opts){
     const others = opts.people.filter(p => p.who!==me.who);
     showPanel(`<div class="big">🏓</div><h2>Who do you want to play?</h2><p>Slide your finger to move your brownie paddle. First to ${WIN} wins.</p>
       <h2 class="pg-h2">Play the computer</h2><p>Right here, for practice (no points).</p>
-      <div class="pg-lvls">${Object.entries(LEVELS).map(([k, L]) => `<button class="pg-who" data-cpu="${k}">${L.ic} ${L.name}</button>`).join('')}</div>
+      <div class="pg-lvls">${Object.entries(LEVELS).map(([k, L]) => `<button class="pg-who" data-cpu="${k}"><i>${L.ic}</i>${L.name}</button>`).join('')}</div>
       ${others.length ? `<h2 class="pg-h2">Play someone in your family</h2><p>They play on their own phone or iPad.</p>` : ''}
       <div class="pg-list">${others.map(p => `<button class="pg-who" data-who="${esc(p.who)}">${esc(p.emoji || '')} ${esc(p.name)}<span>Invite</span></button>`).join('')}</div>
       ${opts.friends ? `<h2 class="pg-h2">Play a friend</h2><p>A friend from another family, on their own iPad.</p>
