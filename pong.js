@@ -109,6 +109,21 @@ function musicTick(){
   }
 }
 
+/* Playing the computer: the game lives in memory on this device (same flow as a real game, no network). */
+function localApi(){
+  let doc = null, subs = [];
+  const emit = () => setTimeout(() => { const c = doc && JSON.parse(JSON.stringify(doc)); subs.forEach(f => f(c)); }, 0);
+  const setPath = (o, k, v) => { const ks = k.split('.'); let x = o; ks.slice(0, -1).forEach(p => { x = x[p] = x[p] || {}; }); x[ks[ks.length - 1]] = v; };
+  return {
+    create: async (id, data) => { doc = Object.assign({id}, JSON.parse(JSON.stringify(data))); emit(); },
+    update: async (id, f) => { if(!doc) return; for(const k in f) setPath(doc, k, JSON.parse(JSON.stringify(f[k]))); emit(); },
+    sub: (id, cb) => { subs.push(cb); emit(); return () => { subs = subs.filter(x => x!==cb); }; },
+    padSet: async () => {}, padSub: () => () => {}
+  };
+}
+/* computer levels: paddle speed (court widths a second), aiming error, reaction time */
+const LEVELS = {easy:{name:'Easy', ic:'🐢', spd:.55, err:.16, react:.32}, medium:{name:'Medium', ic:'🐰', spd:.85, err:.09, react:.2}, hard:{name:'Hard', ic:'🦊', spd:1.25, err:.045, react:.12}};
+
 /* ---------------- look ---------------- */
 const CSS = `
 #ep-pong{position:fixed;inset:0;z-index:60;background:#0b0d1c;color:#fff;display:flex;flex-direction:column;font:500 16px/1.3 Fredoka,ui-rounded,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
@@ -131,6 +146,8 @@ const CSS = `
 #ep-pong .pg-who{display:flex;align-items:center;justify-content:space-between;min-height:56px;border-radius:16px;background:#22264a;padding:0 16px;font-size:18px;text-align:left}
 #ep-pong .pg-who span{color:#ffc93c;font-weight:600}
 #ep-pong .pg-h2{margin-top:20px}
+#ep-pong .pg-lvls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+#ep-pong .pg-lvls .pg-who{justify-content:center;padding:0 8px}
 #ep-pong .pg-code{display:flex;justify-content:center;gap:10px;margin:10px auto 14px;background:none;padding:0}
 #ep-pong .pg-code span{width:64px;height:64px;border-radius:16px;background:#22264a;display:grid;place-items:center;font-size:40px}
 #ep-pong .pg-code.big span{width:74px;height:74px;font-size:48px;background:#2c3160;box-shadow:0 0 0 2px #ffc93c inset}
@@ -177,7 +194,8 @@ function open(opts){
   const stage = root.querySelector('.pg-stage'), cv = root.querySelector('canvas'), cx = cv.getContext('2d'), panel = root.querySelector('.pg-panel');
   const me = opts.me;
   let api = opts.api, id = opts.pong || null, d = null, unsub = null, padUn = null, closed = false, raf = 0, busy = false, entering = null, codeMsg = '';
-  const myWho = () => api===opts.api ? me.who : me.who + '@' + opts.friends.uid;
+  let cpu = null;   /* {lvl, x, aim, react, seq, decided} while playing the computer */
+  const myWho = () => api===opts.api || cpu ? me.who : me.who + '@' + opts.friends.uid;
   const S = () => d && d.a && d.a.who===myWho() ? 'a' : d && d.b && d.b.who===myWho() ? 'b' : null;
 
   /* sound button */
@@ -203,7 +221,7 @@ function open(opts){
   root.querySelector('.pg-x').onclick = () => {
     if(d && id){
       const st = d.status, s = S();
-      if(st==='play' && !confirm('Leave this game? It ends Fudge Pong for both players and nobody gets points.')) return;
+      if(st==='play' && !cpu && !confirm('Leave this game? It ends Fudge Pong for both players and nobody gets points.')) return;
       if(((st==='invite' || st==='wait') && s==='a') || st==='setup' || st==='play') api.update(id, {status:'ended', endedBy:myWho(), updated:Date.now()}).catch(() => {});
     }
     close();
@@ -341,7 +359,8 @@ function open(opts){
         }
       }
       /* the ball is heading to the other player and has reached their line here: guess their bounce until we hear */
-      if(seg.to!==s && !spec && e >= th){
+      if(cpu) cpuTick(t, dt);
+      else if(seg.to!==s && !spec && e >= th){
         const contact = posAt(seg, th), opx = cxOf(oppX);   /* their paddle in court x */
         if(Math.abs(contact.x - opx) <= PW + R + .04){
           const v = bounce(contact.x, clamp(opx, contact.x - PW - R, contact.x + PW + R), Math.hypot(seg.vx, seg.vy), s);
@@ -363,6 +382,44 @@ function open(opts){
     draw(t);
   }
   let missOut = null;
+  /* the computer's side ('b'): it moves toward where the ball will arrive, a little late and a little off, then
+     judges its own hit or miss exactly like a player's device would */
+  function cpuTick(t, dt){
+    const L = cpu.lvl;
+    if(seg.to==='b'){
+      if(cpu.seq !== seg.seq){ cpu.seq = seg.seq; cpu.react = t + L.react; const c = posAt(seg, hitTime(seg)); cpu.aim = clamp(c.x + (Math.random()*2 - 1)*L.err, PW, W - PW); }
+    } else if(cpu.seq !== seg.seq){ cpu.seq = seg.seq; cpu.react = t + L.react; cpu.aim = W/2 + (Math.random() - .5)*.2; }
+    if(t >= cpu.react) cpu.x += clamp(cpu.aim - cpu.x, -L.spd*dt, L.spd*dt);
+    oppX = oppTarget = vx(cpu.x);
+    const th = hitTime(seg);
+    if(seg.to==='b' && cpu.decided < seg.seq && t - segT0 >= th){
+      cpu.decided = seg.seq;
+      const contact = posAt(seg, th);
+      if(Math.abs(contact.x - cpu.x) <= PW + R*.9){
+        const v = bounce(contact.x, cpu.x, Math.hypot(seg.vx, seg.vy), 'a');
+        const ns = {seq: seg.seq + 1, x: contact.x, y: LINE_B, vx: v.vx, vy: v.vy, to: 'a', wait: 0, by: 'b', padX: cpu.x};
+        seg = ns; segT0 = segT0 + th; spec = null; SFX.far();
+        api.update(id, {seg: ns});
+      } else {
+        const sc = Object.assign({a:0, b:0}, d.score); sc.a++;
+        const upd = {score: sc};
+        if(sc.a >= WIN){ upd.status = 'done'; upd.winner = 'a'; }
+        else { upd.seg = Object.assign(serveSeg(seg.seq + 1, 'b', 1.4), {by: 'b'}); }
+        missOut = {seg, t0: segT0, until: t + .5};
+        if(upd.seg){ seg = upd.seg; segT0 = t + 1.4; spec = null; offX = offY = 0; }
+        api.update(id, upd);
+      }
+    }
+  }
+  function startCpu(level){
+    const why = opts.canStart ? opts.canStart() : '';
+    if(why) return showPanel(`<h2>Can’t play right now</h2><p>${esc(why)}</p><button class="pg-btn" data-a="close">Back</button>`);
+    api = localApi(); cpu = {lvl: LEVELS[level], level, x: W/2, aim: W/2, react: 0, seq: -1, decided: -1};
+    seg = null; decided = -1; spec = null; lastScore = ''; endSeen = false; credited = false; missOut = null;
+    const gid = 'cpu-' + uid(), t = Date.now();
+    api.create(gid, {game:'pong', a:{who:me.who, name:me.name}, b:{who:'cpu', name:'Computer'}, status:'setup', ts:t, updated:t});
+    watchGame(gid);
+  }
 
   /* my paddle position goes out a few times a second (more often while the ball is coming at me) */
   function sendPad(force){
@@ -461,10 +518,11 @@ function open(opts){
     if(endSeen) return; endSeen = true; MUS.on = false;
     const s = S(), won = d.winner===s, opp = d[other(s)];
     let prize = 0;
-    if(won && !credited && opts.onWin){ credited = true; prize = opts.onWin(opp.name) || 0; if(prize) api.update(id, {['prize.'+s]: prize}).catch(() => {}); }
+    if(won && !credited && opts.onWin && !cpu){ credited = true; prize = opts.onWin(opp.name) || 0; if(prize) api.update(id, {['prize.'+s]: prize}).catch(() => {}); }
     SFX.end(won); say(won ? 'You win!' : `${opp.name} wins.`);
-    showPanel(won ? `<div class="big">🏆</div><h2>You won ${d.score[s]} to ${d.score[other(s)]}!</h2>${prize ? `<p>+${prize} ${prize===1 ? 'point' : 'points'}</p>` : ''}<button class="pg-btn gold" data-a="close">Back</button>`
-                  : `<div class="big">🏓</div><h2>${esc(opp.name)} won ${d.score[other(s)]} to ${d.score[s]}</h2><p>Good game! Try again soon.</p><button class="pg-btn gold" data-a="close">Back</button>`);
+    const again = cpu ? `<button class="pg-btn gold" data-cpu="${cpu.level}">Play again</button><button class="pg-btn" data-a="close">Back</button>` : `<button class="pg-btn gold" data-a="close">Back</button>`;
+    showPanel(won ? `<div class="big">🏆</div><h2>You won ${d.score[s]} to ${d.score[other(s)]}!</h2>${prize ? `<p>+${prize} ${prize===1 ? 'point' : 'points'}</p>` : cpu ? `<p>You beat the computer on ${cpu.lvl.name}. Games against the computer are for practice, so no points.</p>` : ''}${again}`
+                  : `<div class="big">🏓</div><h2>${esc(opp.name)} won ${d.score[other(s)]} to ${d.score[s]}</h2><p>Good game! Try again soon.</p>${again}`);
   }
 
   /* ----- panels: lobby, picture codes, invites ----- */
@@ -474,7 +532,10 @@ function open(opts){
     const why = opts.canStart ? opts.canStart() : '';
     if(why) return showPanel(`<div class="big">🏓</div><h2>Fudge Pong</h2><p>${esc(why)}</p><button class="pg-btn" data-a="close">Back</button>`);
     const others = opts.people.filter(p => p.who!==me.who);
-    showPanel(`<div class="big">🏓</div><h2>Who do you want to play?</h2><p>They play on their own phone or iPad. Slide your finger to move your brownie paddle. First to ${WIN} wins.</p>
+    showPanel(`<div class="big">🏓</div><h2>Who do you want to play?</h2><p>Slide your finger to move your brownie paddle. First to ${WIN} wins.</p>
+      <h2 class="pg-h2">Play the computer</h2><p>Right here, for practice (no points).</p>
+      <div class="pg-lvls">${Object.entries(LEVELS).map(([k, L]) => `<button class="pg-who" data-cpu="${k}">${L.ic} ${L.name}</button>`).join('')}</div>
+      ${others.length ? `<h2 class="pg-h2">Play someone in your family</h2><p>They play on their own phone or iPad.</p>` : ''}
       <div class="pg-list">${others.map(p => `<button class="pg-who" data-who="${esc(p.who)}">${esc(p.emoji || '')} ${esc(p.name)}<span>Invite</span></button>`).join('')}</div>
       ${opts.friends ? `<h2 class="pg-h2">Play a friend</h2><p>A friend from another family, on their own iPad.</p>
         <div class="pg-list"><button class="pg-who" data-a="fmake">🎲 Make a picture code<span>Go</span></button><button class="pg-who" data-a="fjoin">🔢 Join a friend’s game<span>Go</span></button></div>` : ''}`);
@@ -502,6 +563,7 @@ function open(opts){
     const b = e.target.closest('button'); if(!b || busy) return;
     audio();
     const a = b.dataset.a;
+    if(b.dataset.cpu){ return startCpu(b.dataset.cpu); }
     if(b.dataset.who){
       const p = opts.people.find(x => x.who===b.dataset.who), gid = uid(), t = Date.now();
       busy = true;
@@ -537,7 +599,7 @@ function open(opts){
 
   fit();
   raf = requestAnimationFrame(frame);
-  cur = {close, id: () => id, doc: () => d, _state: () => ({seg, segT0, spec, myX, oppX, rtt, offX, offY, now: now(), stats, skew, skewRtt, skewOk}), _setX: x => { myX = clamp(x, PW, W - PW); }, _ball: () => { const b = ballAt(now()); return b; }};
+  cur = {close, _cpu: lvl => startCpu(lvl), id: () => id, doc: () => d, _state: () => ({seg, segT0, spec, myX, oppX, rtt, offX, offY, now: now(), stats, skew, skewRtt, skewOk}), _setX: x => { myX = clamp(x, PW, W - PW); }, _ball: () => { const b = ballAt(now()); return b; }};
   if(id) watchGame(id); else lobby();
   return cur;
 }
