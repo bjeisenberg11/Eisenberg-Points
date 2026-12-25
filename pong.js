@@ -133,7 +133,14 @@ const CSS = `
 #ep-pong .pg-bar button{background:#22264a;border-radius:12px;min-height:44px;min-width:46px;font-size:18px}
 #ep-pong .pg-t{flex:1;font-size:19px;font-weight:600}
 #ep-pong .pg-stage{flex:1;position:relative;min-height:0;display:grid;place-items:center}
-#ep-pong canvas{display:block;touch-action:none}
+#ep-pong canvas{display:block;touch-action:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+/* phones held sideways: the top bar floats in the corners so the court gets the full height (and stays clear of the notch) */
+@media (orientation:landscape) and (max-height:520px){
+  #ep-pong .pg-bar{position:absolute;top:0;left:0;right:0;z-index:2;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);pointer-events:none}
+  #ep-pong .pg-bar button{pointer-events:auto;opacity:.85}
+  #ep-pong .pg-t{visibility:hidden}
+  #ep-pong .pg-stage{margin:0 calc(env(safe-area-inset-right) + 64px) 0 calc(env(safe-area-inset-left) + 64px)}
+}
 #ep-pong .pg-panel{position:absolute;inset:0;display:none;align-items:flex-start;justify-content:center;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);overflow:auto;-webkit-overflow-scrolling:touch;background:rgba(11,13,28,.78);touch-action:pan-y}
 #ep-pong .pg-panel.on{display:flex}
 #ep-pong .pg-card{background:#171a36;border-radius:22px;padding:18px 16px 16px;max-width:420px;width:100%;margin:auto;text-align:center;box-shadow:0 0 0 1.5px #2c3160 inset}
@@ -214,7 +221,7 @@ function open(opts){
 
   const close = silent => {
     if(closed) return; closed = true; MUS.on = false; cancelAnimationFrame(raf); if(unsub) unsub(); if(padUn) padUn();
-    window.removeEventListener('resize', fit); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', vis);
+    window.removeEventListener('resize', refit); window.removeEventListener('orientationchange', turned); if(window.visualViewport) visualViewport.removeEventListener('resize', refit); if(ro) ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', vis);
     if(opts.time) opts.time.flush(); root.remove(); cur = null; if(!silent && opts.onClose) opts.onClose();
   };
   root.querySelector('.pg-x').onclick = () => {
@@ -438,9 +445,10 @@ function open(opts){
   /* ----- drawing ----- */
   let k = 300, ox = 0, oy = 0, land = false, dpr = 1, spP = null, spO = null, spB = null, bg = null;
   function fit(){
-    const r = stage.getBoundingClientRect(); land = r.width > r.height * 1.05;
-    const cw = land ? H : W, ch = land ? W : H;
-    const sc = Math.min((r.width - 16) / cw, (r.height - 16) / ch);
+    const r = stage.getBoundingClientRect(); if(r.width < 20 || r.height < 20) return;
+    land = r.width > r.height * 1.05;
+    const cw = land ? H : W, ch = land ? W : H, m = Math.min(r.width, r.height) < 450 ? 8 : 16;
+    const sc = Math.min((r.width - m) / cw, (r.height - m) / ch);
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.style.width = Math.round(cw*sc) + 'px'; cv.style.height = Math.round(ch*sc) + 'px';
     cv.width = Math.round(cw*sc*dpr); cv.height = Math.round(ch*sc*dpr);
@@ -479,7 +487,8 @@ function open(opts){
       const mine = viewXY(W/2, H*.75), theirs = viewXY(W/2, H*.25);
       cx.fillText(String(d.score[s]), mine.X, mine.Y); cx.fillText(String(d.score[other(s)]), theirs.X, theirs.Y);
       cx.font = `600 ${Math.round(k*.045)}px Fredoka, system-ui, sans-serif`; cx.fillStyle = 'rgba(255,255,255,.45)';
-      const nm = viewXY(W/2, H*.75 + .15), on = viewXY(W/2, H*.25 - .15);
+      /* names: below/above the scores upright; above them when sideways, so they don't run into the numbers */
+      const nm = land ? {X: mine.X, Y: mine.Y - k*.17} : viewXY(W/2, H*.75 + .15), on = land ? {X: theirs.X, Y: theirs.Y - k*.17} : viewXY(W/2, H*.25 - .15);
       cx.fillText('You', nm.X, nm.Y); cx.fillText(d[other(s)] ? d[other(s)].name : '', on.X, on.Y);
     }
     if(flash > 0){ cx.fillStyle = `rgba(255,201,60,${flash*.25})`; cx.fillRect(0, 0, cv.width, cv.height); }
@@ -516,7 +525,12 @@ function open(opts){
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
   const vis = () => { lastFrame = now(); };
   document.addEventListener('visibilitychange', vis);
-  window.addEventListener('resize', fit);
+  let fitQ = 0;
+  const refit = () => { cancelAnimationFrame(fitQ); fitQ = requestAnimationFrame(fit); };
+  const ro = window.ResizeObserver ? new ResizeObserver(refit) : null; if(ro) ro.observe(stage);
+  const turned = () => { refit(); setTimeout(refit, 250); setTimeout(refit, 600); };
+  window.addEventListener('resize', refit); window.addEventListener('orientationchange', turned);
+  if(window.visualViewport) visualViewport.addEventListener('resize', refit);
 
   function finish(){
     if(endSeen) return; endSeen = true; MUS.on = false;
