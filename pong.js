@@ -206,10 +206,8 @@ function open(opts){
   for(const ev of ['pointerdown','pointerup','touchend','click']) root.addEventListener(ev, () => audio(), true);
 
   /* ----- match state on this device ----- */
-  let seg = null, segT0 = 0;            /* current ball segment and the local time its motion starts */
+  let seg = null, segT0 = 0;            /* current ball segment (segT0 mirrors vStart, below) */
   let decided = -1;                      /* seq this device already judged (as the receiver) */
-  let spec = null;                       /* our guess while waiting for the other player's hit: {seg, t0, base} */
-  let offX = 0, offY = 0;                /* smoothing offset, decays to zero */
   let myX = W/2, oppX = W/2, oppTarget = W/2, lastPadSend = 0, lastPadSent = -1;
   const stats = {offs:[]};
   let pinged = false, wallSeq = -1, rtt = .15, credited = false, lastScore = '', lastWallE = 0, flash = 0, lastCount = -1, endSeen = false, spendAcc = 0, lastFrame = now();
@@ -292,7 +290,10 @@ function open(opts){
     if(d.status==='setup' || d.status==='play' || d.status==='done'){
       startPadWatch();
       if(d.status==='play' && !pinged){ pinged = true; [300, 700, 1100, 1600, 2200].forEach(ms => setTimeout(() => { if(!closed && d && d.status==='play') send({}).catch(() => {}); }, ms)); }
-      if(d.seg && (!seg || d.seg.seq > seg.seq)) takeSeg(d.seg, d.seg.by!==s);
+      if(d.seg && (!seg || d.seg.seq > seg.seq) && (!next || d.seg.seq > next.sg.seq)){
+        if(d.seg.by===s && !seg){ const th0 = thOf(d.seg); show(d.seg, now() + (d.seg.wait || 0), d.seg.to===s ? th0 : th0 + rt + .12); }   /* the first serve, written by me */
+        else takeSeg(d.seg, d.seg.by!==s);
+      }
       const sc = d.score ? d.score.a + '-' + d.score.b : '';
       if(lastScore && sc!==lastScore && d.score){ const mine = d.score[s] > +lastScore.split('-')[s==='a' ? 0 : 1]; SFX.point(mine); flash = .5; }
       lastScore = sc;
@@ -300,123 +301,125 @@ function open(opts){
       if(d.status==='done') finish();
     }
   }
-  /* a new segment: from me (exact start) or from the other device (started about one delay ago) */
+  /* ----- how the ball is shown -----
+     Each segment is drawn on a local clock: it leaves its start point at vStart and reaches the far line after vDur.
+     A ball coming AT me always moves at true speed (vDur = its real flight time), starting when the other player's
+     hit arrives, so what I react to is exactly what I decide on. A ball going AWAY from me is drawn a little slower
+     (flight time + the measured round trip to the other device), so it reaches their paddle about when their answer
+     arrives: no stalls and no jumps. If their answer comes early, the ball hurries the last bit (0.1 s); if late, it
+     waits at their paddle. */
+  let vStart = 0, vDur = 1, next = null, rt = .5, myHitAt = 0, myHitTh = 0, myHitSeq = -1;
+  const thOf = sg => Math.max(.05, hitTime(sg));
+  function show(sg, start, dur){ seg = sg; vStart = start; vDur = Math.max(.05, dur); segT0 = vStart; }
+  /* a new segment arrives in the game doc */
   function takeSeg(ns, remote){
-    const t = now(), before = seg ? ballAt(t) : null;
-    /* they missed and we were holding the ball at their line: now let it run off the court before the serve */
-    if(spec && spec.hold && ns.serve){ const held = Math.min(.9, t - (spec.t0 + spec.th)); missOut = {seg: spec.seg, t0: spec.t0 + held, until: t + .45}; }
-    let t0;
-    if(remote && ns.hs && skewOk){ t0 = clamp(perfOfServer(ns.hs), t - .8, t + (ns.wait || 0) + .5); }
-    else { const lead = remote ? clamp((rtt + (ns.rtt || rtt)) / 2, .02, .45) : 0; t0 = t - lead + (ns.wait || 0); }
-    seg = ns; segT0 = t0; spec = null;
-    if(remote && typeof ns.padX==='number') oppTarget = vx(ns.padX);
-    if(before && !ns.serve){ const after = posAt(seg, t - segT0); offX = before.x - after.x; offY = before.y - after.y; stats.offs.push(+Math.hypot(offX, offY).toFixed(3)); }
-    else { offX = offY = 0; }
+    const t = now(), s = S(), th = thOf(ns), wait = ns.wait || 0;
+    if(!remote){ return; }   /* my own writes are already on screen */
+    if(cpu) return;           /* the computer's moves are applied directly */
+    if(typeof ns.padX==='number') oppTarget = vx(ns.padX);
+    /* it answers my last shot: measure the round trip for next time */
+    if(myHitSeq >= 0 && ns.seq === myHitSeq + 1){ const res = t - myHitAt - myHitTh; if(res > -0.5) rt = clamp(rt*.6 + clamp(res, .05, 1.2)*.4, .05, 1.2); myHitSeq = -1; }
+    /* let the ball on screen reach the line first (hurry it if needed), then start the new one */
+    let at = t;
+    if(seg && !seg.serve && (seg.to!==s) && decided < seg.seq){
+      const q = (t - vStart) / vDur;
+      if(q < 1){ const eNow = Math.max(0, q) * thOf(seg), left = thOf(seg) - eNow, hurry = Math.min(.15, vDur*(1 - q));
+        vDur = hurry * thOf(seg) / Math.max(1e-3, left); vStart = t - eNow / thOf(seg) * vDur; at = t + hurry; }
+    }
+    if(ns.serve && seg && seg.to!==s){ missOut = {seg, t0: at - thOf(seg), until: at + .45}; }
+    const iReceive = ns.to===s;
+    next = {sg: ns, start: at + wait, dur: iReceive ? th : th};   /* their own serve to themselves: true speed too */
   }
-  /* where the ball is (canonical court), including our guess and the smoothing offset */
+  /* where the ball is shown (court coordinates) */
   function ballAt(t){
     if(!seg) return {x:W/2, y:H/2};
-    let p;
-    if(spec && spec.hold){ const waited = t - (spec.t0 + spec.th); p = waited < .9 ? spec.at : posAt(spec.seg, t - spec.t0 - .9); }
-    else if(spec) p = posAt(spec.seg, t - spec.t0);
-    else p = posAt(seg, t - segT0);
-    return {x: p.x + offX, y: p.y + offY};
+    const th = thOf(seg), q = clamp((t - vStart) / vDur, 0, 1);
+    return posAt(seg, q * th);
+  }
+  /* the point where a shot is judged: the ball reaches the receiver's line on the receiver's screen */
+  function judge(t, side, padCourtX){
+    const th = thOf(seg), contact = posAt(seg, th), lineT = vStart + vDur, speed = Math.hypot(seg.vx, seg.vy);
+    if(Math.abs(contact.x - padCourtX) <= PW + R*.9){
+      const v = bounce(contact.x, padCourtX, speed, other(side));
+      const ns = {seq: seg.seq + 1, x: contact.x, y: seg.vy > 0 ? LINE_A : LINE_B, vx: v.vx, vy: v.vy, to: other(side), wait: 0, by: side, padX: padCourtX};
+      return {hit: ns, lineT};
+    }
+    const sc = Object.assign({a:0, b:0}, d.score); sc[other(side)]++;
+    const upd = {score: sc, updated: Date.now()};
+    if(sc[other(side)] >= WIN){ upd.status = 'done'; upd.winner = other(side); }
+    else upd.seg = Object.assign(serveSeg(seg.seq + 1, side, 1.4), {by: side});
+    missOut = {seg, t0: lineT - th, until: t + .5};
+    return {miss: upd, lineT};
   }
 
-  /* ----- each frame: judge hits on my side, guess the far side, ease the other paddle, draw ----- */
+  /* ----- each frame: start queued segments, judge my side, ease the other paddle, draw ----- */
   function frame(){
     if(closed) return;
     raf = requestAnimationFrame(frame);
     const t = now(), dt = Math.min(.05, t - lastFrame); lastFrame = t;
-    const decay = Math.exp(-dt/.18); offX *= decay; offY *= decay; if(Math.abs(offX) < 1e-4) offX = 0; if(Math.abs(offY) < 1e-4) offY = 0;
     oppX += (oppTarget - oppX) * Math.min(1, dt*14);
     if(flash > 0) flash -= dt;
     keyMove(dt);
     const s = d && S();
+    if(next && t >= next.start - (next.sg.wait || 0) && (!seg || t >= vStart + vDur - 1e-3 || next.sg.serve || seg.to===s)){
+      if(!next.sg.serve && next.sg.by && next.sg.by!==s) SFX.far();   /* their paddle hits the ball on my screen */
+      show(next.sg, next.start, next.dur); next = null;
+    }
     const playing = d && d.status==='play' && seg && s;
     if(playing){
-      const e = t - segT0, th = hitTime(seg);
-      /* I'm the receiver: the ball reaches my paddle line now, so I decide */
-      if(seg.to===s && decided < seg.seq && e >= th){
+      const th = thOf(seg), e = clamp((t - vStart)/vDur, 0, 1) * th;
+      /* I'm the receiver and the ball has reached my line on my screen: I decide */
+      if(seg.to===s && decided < seg.seq && t >= vStart + vDur){
         decided = seg.seq;
-        const contact = posAt(seg, th), px = cxOf(myX);   /* my paddle in court x */
-        const speed = Math.hypot(seg.vx, seg.vy);
-        if(Math.abs(contact.x - px) <= PW + R*.9){
-          const v = bounce(contact.x, px, speed, other(s));
-          const ns = {seq: seg.seq + 1, x: contact.x, y: seg.vy > 0 ? LINE_A : LINE_B, vx: v.vx, vy: v.vy, to: other(s), wait: 0, by: s, padX: px, rtt: +rtt.toFixed(3)};
-          seg = ns; segT0 = segT0 + th; spec = null;
-          if(skewOk) ns.hs = Math.round(serverMsOf(segT0));
+        const r = judge(t, s, cxOf(myX));
+        if(r.hit){
+          const ns = r.hit; myHitSeq = ns.seq; myHitAt = r.lineT; myHitTh = thOf(ns);
+          show(ns, r.lineT, thOf(ns) + (cpu ? 0 : rt + .12));   /* a little extra: arriving early (a short hurry) looks better than waiting */
           SFX.hit(); sendPad(true);
           send({seg: ns, updated: Date.now()});
         } else {
-          /* missed: the other player gets the point; the ball keeps going off the court, then a serve comes to me */
-          const sc = Object.assign({a:0, b:0}, d.score); sc[other(s)]++;
-          const upd = {score: sc, updated: Date.now()};
-          if(sc[other(s)] >= WIN){ upd.status = 'done'; upd.winner = other(s); }
-          else upd.seg = Object.assign(serveSeg(seg.seq + 1, s, 1.4), {by: s, rtt: +rtt.toFixed(3)});
-          missOut = {seg, t0: segT0, until: t + .5};
-          if(upd.seg){ seg = upd.seg; segT0 = t + 1.4; spec = null; offX = offY = 0; if(skewOk) upd.seg.hs = Math.round(serverMsOf(segT0)); }
-          send(upd);
+          if(r.miss.seg) show(r.miss.seg, t + 1.4, thOf(r.miss.seg));
+          send(r.miss);
         }
       }
-      /* the ball is heading to the other player and has reached their line here: guess their bounce until we hear */
       if(cpu) cpuTick(t, dt);
-      else if(seg.to!==s && !spec && e >= th){
-        const contact = posAt(seg, th), opx = cxOf(oppX);   /* their paddle in court x */
-        if(Math.abs(contact.x - opx) <= PW + R + .04){
-          const v = bounce(contact.x, clamp(opx, contact.x - PW - R, contact.x + PW + R), Math.hypot(seg.vx, seg.vy), s);
-          spec = {seg: {seq: seg.seq + 1, x: contact.x, y: seg.vy > 0 ? LINE_A : LINE_B, vx: v.vx, vy: v.vy}, t0: segT0 + th};
-          SFX.far();
-        } else spec = {hold: true, at: contact, seg, t0: segT0, th};   /* looks like a miss: wait at their line rather than fly past and come back */
-      }
       /* wall bounce sound */
-      const span = W - 2*R, wk = Math.floor((seg.x - R + seg.vx*Math.max(0, e)) / span);
+      const span = W - 2*R, wk = Math.floor((seg.x - R + seg.vx*e) / span);
       if(wallSeq !== seg.seq){ wallSeq = seg.seq; lastWallE = wk; } else if(wk !== lastWallE){ if(e > 0 && e < th) SFX.wall(); lastWallE = wk; }
+      /* the far paddle hit sound, when the shown ball reaches their line */
+      if(seg.to!==s && farSeq !== seg.seq && t >= vStart + vDur && !seg.serve){ farSeq = seg.seq; }
       /* game time for kids, counted while the match runs */
       if(opts.time && !document.hidden){ spendAcc += dt; if(spendAcc >= 1){ opts.time.spend(Math.floor(spendAcc)); spendAcc -= Math.floor(spendAcc); } }
       /* countdown beeps before a serve */
-      const left = segT0 - t;
+      const left = vStart - t;
       if(seg.serve && left > 0){ const n = Math.ceil(left); if(n !== lastCount && n <= 3){ lastCount = n; SFX.beep(false); } } else if(seg.serve && lastCount > 0 && left <= 0){ lastCount = 0; SFX.beep(true); }
       sendPad(false);
     }
     musicTick();
     draw(t);
   }
-  let missOut = null;
+  let missOut = null, farSeq = -1;
   /* the computer's side ('b'): it moves toward where the ball will arrive, a little late and a little off, then
-     judges its own hit or miss exactly like a player's device would */
+     judges its own hit or miss when the ball reaches its line on screen, the same way a player's device does */
   function cpuTick(t, dt){
     const L = cpu.lvl;
     if(seg.to==='b'){
-      if(cpu.seq !== seg.seq){ cpu.seq = seg.seq; cpu.react = t + L.react; const c = posAt(seg, hitTime(seg)); cpu.aim = clamp(c.x + (Math.random()*2 - 1)*L.err, PW, W - PW); }
+      if(cpu.seq !== seg.seq){ cpu.seq = seg.seq; cpu.react = Math.max(t, vStart) + L.react; const c = posAt(seg, thOf(seg)); cpu.aim = clamp(c.x + (Math.random()*2 - 1)*L.err, PW, W - PW); }
     } else if(cpu.seq !== seg.seq){ cpu.seq = seg.seq; cpu.react = t + L.react; cpu.aim = W/2 + (Math.random() - .5)*.2; }
     if(t >= cpu.react) cpu.x += clamp(cpu.aim - cpu.x, -L.spd*dt, L.spd*dt);
     oppX = oppTarget = vx(cpu.x);
-    const th = hitTime(seg);
-    if(seg.to==='b' && cpu.decided < seg.seq && t - segT0 >= th){
+    if(seg.to==='b' && cpu.decided < seg.seq && t >= vStart + vDur){
       cpu.decided = seg.seq;
-      const contact = posAt(seg, th);
-      if(Math.abs(contact.x - cpu.x) <= PW + R*.9){
-        const v = bounce(contact.x, cpu.x, Math.hypot(seg.vx, seg.vy), 'a');
-        const ns = {seq: seg.seq + 1, x: contact.x, y: LINE_B, vx: v.vx, vy: v.vy, to: 'a', wait: 0, by: 'b', padX: cpu.x};
-        seg = ns; segT0 = segT0 + th; spec = null; SFX.far();
-        api.update(id, {seg: ns});
-      } else {
-        const sc = Object.assign({a:0, b:0}, d.score); sc.a++;
-        const upd = {score: sc};
-        if(sc.a >= WIN){ upd.status = 'done'; upd.winner = 'a'; }
-        else { upd.seg = Object.assign(serveSeg(seg.seq + 1, 'b', 1.4), {by: 'b'}); }
-        missOut = {seg, t0: segT0, until: t + .5};
-        if(upd.seg){ seg = upd.seg; segT0 = t + 1.4; spec = null; offX = offY = 0; }
-        api.update(id, upd);
-      }
+      const r = judge(t, 'b', cpu.x);
+      if(r.hit){ show(r.hit, r.lineT, thOf(r.hit)); SFX.far(); api.update(id, {seg: r.hit}); }
+      else { if(r.miss.seg) show(r.miss.seg, t + 1.4, thOf(r.miss.seg)); api.update(id, r.miss); }
     }
   }
   function startCpu(level){
     const why = opts.canStart ? opts.canStart() : '';
     if(why) return showPanel(`<h2>Can’t play right now</h2><p>${esc(why)}</p><button class="pg-btn" data-a="close">Back</button>`);
     api = localApi(); cpu = {lvl: LEVELS[level], level, x: W/2, aim: W/2, react: 0, seq: -1, decided: -1};
-    seg = null; decided = -1; spec = null; lastScore = ''; endSeen = false; credited = false; missOut = null;
+    seg = null; next = null; decided = -1; lastScore = ''; endSeen = false; credited = false; missOut = null; myHitSeq = -1;
     const gid = 'cpu-' + uid(), t = Date.now();
     api.create(gid, {game:'pong', a:{who:me.who, name:me.name}, b:{who:'cpu', name:'Computer'}, status:'setup', ts:t, updated:t});
     watchGame(gid);
@@ -425,7 +428,7 @@ function open(opts){
   /* my paddle position goes out a few times a second (more often while the ball is coming at me) */
   function sendPad(force){
     const s = d && S(); if(!s || !id) return;
-    const t = now(), coming = seg && seg.to===s, close = coming && t - segT0 > hitTime(seg) * .55, gap = close ? .1 : coming ? .25 : .8;
+    const t = now(), coming = seg && seg.to===s, close = coming && t - vStart > vDur * .55, gap = close ? .1 : coming ? .25 : .8;
     const cx = cxOf(myX);
     if(!force && (Math.abs(cx - lastPadSent) < .004 || t - lastPadSend < gap)) return;
     lastPadSend = t; lastPadSent = cx;
@@ -486,10 +489,10 @@ function open(opts){
     if(d && (d.status==='play' || d.status==='setup') && seg){
       let b = null;
       if(missOut && t < missOut.until){ b = posAt(missOut.seg, t - missOut.t0); }
-      else { missOut = null; if(!(seg.serve && t < segT0 && Math.floor((segT0 - t)*4) % 2)) b = ballAt(t); }
+      else { missOut = null; if(!(seg.serve && t < vStart && Math.floor((vStart - t)*4) % 2)) b = ballAt(t); }
       if(b && b.y > -R*2 && b.y < H + R*2){ const v = toView(b), c = viewXY(v.x, v.y); cx.drawImage(spB, c.X - spB.width/2, c.Y - spB.height/2); }
-      if(seg.serve && t < segT0){
-        const n = Math.ceil(segT0 - t); cx.fillStyle = '#ffc93c'; cx.font = `800 ${Math.round(k*.12)}px Fredoka, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      if(seg.serve && t < vStart){
+        const n = Math.ceil(vStart - t); cx.fillStyle = '#ffc93c'; cx.font = `800 ${Math.round(k*.12)}px Fredoka, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
         const c = viewXY(W/2, H/2 + .14); if(n <= 3) cx.fillText(String(n), c.X, c.Y);
       }
     }
@@ -600,7 +603,7 @@ function open(opts){
 
   fit();
   raf = requestAnimationFrame(frame);
-  cur = {close, _cpu: lvl => startCpu(lvl), id: () => id, doc: () => d, _state: () => ({seg, segT0, spec, myX, oppX, rtt, offX, offY, now: now(), stats, skew, skewRtt, skewOk}), _setX: x => { myX = clamp(x, PW, W - PW); }, _ball: () => { const b = ballAt(now()); return b; }};
+  cur = {close, _cpu: lvl => startCpu(lvl), id: () => id, doc: () => d, _state: () => ({seg, vStart, vDur, next, myX, oppX, rtt, rt, now: now(), stats, skew, skewRtt, skewOk}), _setX: x => { myX = clamp(x, PW, W - PW); }, _ball: () => { const b = ballAt(now()); return b; }};
   if(id) watchGame(id); else lobby();
   return cur;
 }
