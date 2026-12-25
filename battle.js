@@ -4,6 +4,8 @@
      me: {who, name},                      who = this device's role id
      people: [{who, name, kid}],           everyone in the family (including me)
      api: {create(id,data), update(id,fields), sub(id,cb) -> unsub, subActive(cb) -> unsub},
+     friends (optional, Brownie Points): {uid, create, update, sub, get(id)} on a shared matches collection, for playing
+       a kid in another family with a 4-picture code (no texting, no reading needed).
    }
    open() also takes: battle (id to resume), canStart() -> '' or a reason, time: {left(), spend(sec), flush()} or null,
                       onWin(oppName), onClose().
@@ -29,6 +31,12 @@ function shipSVG(L, v){
 }
 const esc = s => String(s==null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+/* Friend codes: 4 pictures from these 16, easy for kids to say out loud to each other. A code lives 15–30 minutes. */
+const PICS = [['🐶','dog'],['🐱','cat'],['🐸','frog'],['🦄','unicorn'],['🍕','pizza'],['🍦','ice cream'],['🍎','apple'],['🍌','banana'],
+  ['🚀','rocket'],['🚗','car'],['⚽','ball'],['🎈','balloon'],['⭐','star'],['🌈','rainbow'],['🌙','moon'],['🌸','flower']];
+const SLOT = 15*60*1000, slotNow = () => Math.floor(Date.now()/SLOT);
+const codeStr = ix => ix.map(i => 'abcdefghijklmnop'[i]).join('');
+const codePics = c => [...c].map(ch => PICS['abcdefghijklmnop'.indexOf(ch)]);
 const sideOf = (d, who) => d && d.a && d.a.who===who ? 'a' : d && d.b && d.b.who===who ? 'b' : null;
 const other = s => s==='a' ? 'b' : 'a';
 
@@ -142,6 +150,13 @@ const CSS = `
 #ep-bs .bs-ship svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ep-bs .bs-ship.sel{filter:drop-shadow(0 0 4px #ffd23f) drop-shadow(0 0 2px #ffd23f)}
 #ep-bs .bs-tip{color:#ffd23f;margin:4px 0}
+#ep-bs .bs-h2{margin-top:22px}
+#ep-bs .bs-code{display:flex;justify-content:center;gap:10px;margin:10px auto 14px;background:none;border:0;padding:0}
+#ep-bs .bs-code span{width:64px;height:64px;border-radius:16px;background:#22264a;display:grid;place-items:center;font-size:40px}
+#ep-bs .bs-code.big span{width:76px;height:76px;font-size:50px;background:#2c3160;box-shadow:0 0 0 2px #ffd23f inset}
+#ep-bs .bs-pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:0 auto 14px}
+#ep-bs .bs-pad button{height:72px;border-radius:16px;background:#22264a;font-size:40px}
+#ep-bs .bs-pad button:active{background:#3a4080}
 #ep-bs button.bs-c{cursor:pointer}
 #ep-bs .bs-snd{margin-left:auto;background:#22264a;border-radius:10px;min-height:42px;min-width:44px}
 #ep-bs .bs-ship.gone{filter:grayscale(.6) brightness(.55)}
@@ -199,8 +214,10 @@ function open(opts){
   root.innerHTML = `<div class="bs-bar"><button class="bs-x" type="button" aria-label="Close">✕</button><div class="bs-t">Fudge Fleet</div><button class="bs-snd" type="button"></button></div><div class="bs-body"></div>`;
   document.body.appendChild(root);
   const body = root.querySelector('.bs-body'), me = opts.me;
+  let api = opts.api, entering = null, codeMsg = '';   /* api switches to opts.friends for a game with another family */
+  const myWho = () => api===opts.api ? me.who : me.who + '@' + opts.friends.uid;
   let promoting = false, id = opts.battle || null, d = null, unsub = null, closed = false, note = '', spendT = 0, lastSeenShot = '', heardShot = '', placing = null, busy = false;
-  const S = () => sideOf(d, me.who);
+  const S = () => sideOf(d, myWho());
   const sndB = root.querySelector('.bs-snd'), paintSnd = () => { sndB.textContent = AU.muted ? '🔇' : '🔊'; sndB.setAttribute('aria-label', AU.muted ? 'Sound off' : 'Sound on'); };
   paintSnd();
   sndB.onclick = () => { AU.muted = !AU.muted; try{ localStorage.setItem('ep_mute', AU.muted ? '1' : '0'); }catch(e){} if(AU.muted && window.speechSynthesis) speechSynthesis.cancel(); paintSnd(); };
@@ -212,22 +229,22 @@ function open(opts){
     if(d && (d.status==='setup' || d.status==='play') && !confirm('Leave this game? It ends Fudge Fleet for both players and nobody gets points.')) return;
     if(d && id){
       const st = d.status, s = S();
-      if(st==='invite' && s==='a') opts.api.update(id, {status:'ended', endedBy:me.who, updated:Date.now()});
-      else if(st==='setup' || st==='play') opts.api.update(id, {status:'ended', endedBy:me.who, updated:Date.now()});
+      if((st==='invite' || st==='wait') && s==='a') api.update(id, {status:'ended', endedBy:myWho(), updated:Date.now()});
+      else if(st==='setup' || st==='play') api.update(id, {status:'ended', endedBy:myWho(), updated:Date.now()});
     }
     close();
   };
 
   function watchBattle(bid){
     id = bid; if(unsub) unsub();
-    unsub = opts.api.sub(bid, doc => { d = doc; step(); });
+    unsub = api.sub(bid, doc => { d = doc; step(); });
   }
   function step(){
     if(closed) return;
     if(!d){ return paint(`<h2>Game not found</h2><p>It may have ended.</p><button class="bs-btn" data-a="close">Back</button>`); }
     const s = S();
     if(d.status==='setup' && d.ready && d.ready.a && d.ready.b && s==='a' && !promoting){
-      promoting = true; opts.api.update(id, {status:'play', turn: Math.random() < .5 ? 'a' : 'b', updated:Date.now()}).catch(() => { promoting = false; });
+      promoting = true; api.update(id, {status:'play', turn: Math.random() < .5 ? 'a' : 'b', updated:Date.now()}).catch(() => { promoting = false; });
     }
     if(opts.time && d.status!=='play') opts.time.flush();
     if(opts.time && !spendT) spendT = setInterval(() => { if(d && d.status==='play' && !document.hidden) opts.time.spend(1); }, 1000);
@@ -287,12 +304,19 @@ function open(opts){
     if(!d) return paint('<p>Loading…</p>');
     const s = S(), o = s && other(s), opp = o ? d[o] : null;
     if(!s) return paint(`<h2>This game is between ${esc(d.a.name)} and ${esc(d.b.name)}</h2><button class="bs-btn" data-a="close">Back</button>`);
+    if(d.status==='wait'){
+      if(Date.now() > d.expires) return paint(`<div class="bs-big">⌛</div><h2>This code ran out</h2><button class="bs-btn gold" data-a="fmake">Make a new code</button><button class="bs-btn" data-a="cancel">Back</button>`);
+      return paint(`<div class="bs-big">⚓</div><h2>Your picture code</h2>
+        <button type="button" class="bs-code big" data-a="sayCode" aria-label="Hear the code">${codePics(d.code).map(p => `<span>${p[0]}</span>`).join('')}</button>
+        <p>Tell your friend these 4 pictures. On their iPad they tap Fudge Fleet, then <b>Join a friend’s game</b>, and tap the same pictures. Tap the pictures to hear them.</p>
+        <p class="bs-lab">Waiting for your friend…</p><button class="bs-btn" data-a="cancel">Cancel</button>`);
+    }
     if(d.status==='invite'){
       if(s==='a') return paint(`<div class="bs-big">⚓</div><h2>Waiting for ${esc(opp.name)}</h2><p>${esc(opp.name)} gets an invite on their phone or iPad. Open the app there and tap Play.</p><button class="bs-btn" data-a="cancel">Cancel invite</button>`);
       return paint(`<div class="bs-big">⚓</div><h2>${esc(opp.name)} wants to play Fudge Fleet</h2><button class="bs-btn gold" data-a="accept">Play</button><button class="bs-btn" data-a="decline">No thanks</button>`);
     }
     if(d.status==='ended'){
-      const by = d.endedBy===me.who ? 'You' : (d.a.who===d.endedBy ? d.a.name : d.b.name);
+      const by = d.endedBy===myWho() ? 'You' : (d.a.who===d.endedBy ? d.a.name : d.b.name);
       return paint(`<div class="bs-big">⚓</div><h2>Game over</h2><p>${esc(by)} ended the game${d.endedReason ? ' ('+esc(d.endedReason)+')' : ''}. No points this time.</p><button class="bs-btn gold" data-a="close">Back</button>`);
     }
     if(d.status==='setup'){
@@ -325,7 +349,29 @@ function open(opts){
     if(why) return paint(`<div class="bs-big">⚓</div><h2>Fudge Fleet</h2><p>${esc(why)}</p><button class="bs-btn" data-a="close">Back</button>`);
     const others = opts.people.filter(p => p.who!==me.who);
     paint(`<div class="bs-big">⚓</div><h2>Who do you want to play?</h2><p>They play on their own phone or iPad. Sink all their brownie ships first to win.</p>
-      <div class="bs-list">${others.map(p => `<button type="button" class="bs-who" data-who="${esc(p.who)}">${esc(p.emoji || '')} ${esc(p.name)}<span>Invite</span></button>`).join('')}</div>`);
+      <div class="bs-list">${others.map(p => `<button type="button" class="bs-who" data-who="${esc(p.who)}">${esc(p.emoji || '')} ${esc(p.name)}<span>Invite</span></button>`).join('')}</div>
+      ${opts.friends ? `<h2 class="bs-h2">Play a friend</h2><p>A friend from another family, on their own iPad.</p>
+        <div class="bs-list"><button type="button" class="bs-who" data-a="fmake">🎲 Make a picture code<span>Go</span></button><button type="button" class="bs-who" data-a="fjoin">🔢 Join a friend’s game<span>Go</span></button></div>` : ''}`);
+  }
+  /* entering a friend's 4-picture code */
+  function codePad(){
+    paint(`<div class="bs-big">🔢</div><h2>Tap your friend’s 4 pictures</h2>
+      <div class="bs-code">${[0,1,2,3].map(i => `<span>${entering[i]!=null ? PICS[entering[i]][0] : ''}</span>`).join('')}</div>
+      ${codeMsg ? `<p class="bs-tip">${esc(codeMsg)}</p>` : ''}
+      <div class="bs-pad">${PICS.map(([e,n],i) => `<button type="button" data-pic="${i}" aria-label="${n}">${e}</button>`).join('')}</div>
+      <button class="bs-btn" data-a="fundo">⌫ Undo</button><button class="bs-btn" data-a="close">Back</button>`);
+  }
+  async function joinCode(){
+    const code = codeStr(entering), now = Date.now();
+    paint(`<div class="bs-big">⚓</div><h2>Looking for the game…</h2>`);
+    try{
+      let found = null;
+      for(const sl of [slotNow(), slotNow()-1]){ const x = await opts.friends.get(code + '_' + sl); if(x && x.status==='wait' && !x.b && x.expires > now && x.a.uid!==opts.friends.uid){ found = x; break; } }
+      if(!found) throw 0;
+      api = opts.friends;
+      await api.update(found.id, {b:{who:myWho(), name:me.name, emoji:me.emoji||'', uid:opts.friends.uid}, status:'setup', updated:Date.now()});
+      entering = null; watchBattle(found.id);
+    }catch(e){ api = opts.api; entering = []; codeMsg = 'That code didn’t work. Check the pictures with your friend and try again.'; say('That code didn’t work. Check the pictures with your friend.'); codePad(); }
   }
 
   body.addEventListener('click', async e => {
@@ -335,21 +381,37 @@ function open(opts){
       const p = opts.people.find(x => x.who===b.dataset.who);
       const bid = uid(), now = Date.now();
       busy = true;
-      try{ await opts.api.create(bid, {a:{who:me.who, name:me.name}, b:{who:p.who, name:p.name}, status:'invite', ready:{a:false, b:false}, ships:{}, shots:{a:{}, b:{}}, ts:now, updated:now}); watchBattle(bid); }
+      try{ await api.create(bid, {a:{who:me.who, name:me.name}, b:{who:p.who, name:p.name}, status:'invite', ready:{a:false, b:false}, ships:{}, shots:{a:{}, b:{}}, ts:now, updated:now}); watchBattle(bid); }
       catch(err){ note = ''; paint(`<h2>Couldn’t send the invite</h2><p>Check the internet connection and try again.</p><button class="bs-btn" data-a="close">Back</button>`); }
       busy = false; return;
     }
     const a = b.dataset.a;
+    if(b.dataset.pic!=null && entering){ entering.push(+b.dataset.pic); say(PICS[+b.dataset.pic][1]); codeMsg = ''; if(entering.length===4){ busy = true; await joinCode(); busy = false; } else codePad(); return; }
+    if(a==='fundo'){ entering && entering.pop(); codeMsg = ''; return codePad(); }
+    if(a==='fjoin'){ const why = opts.canStart ? opts.canStart() : ''; if(why) return; entering = []; codeMsg = ''; return codePad(); }
+    if(a==='fmake'){
+      busy = true;
+      try{
+        api = opts.friends; let fid = null, code = '';
+        for(let t = 0; t < 6 && !fid; t++){ code = codeStr(Array.from(crypto.getRandomValues(new Uint8Array(4)), n => n % 16)); const cand = code + '_' + slotNow(); if(!(await api.get(cand))) fid = cand; }
+        if(!fid) throw 0;
+        const now = Date.now();
+        await api.create(fid, {cross:true, code, a:{who:myWho(), name:me.name, emoji:me.emoji||'', uid:opts.friends.uid}, b:null, status:'wait', ready:{a:false, b:false}, ships:{}, shots:{a:{}, b:{}}, ts:now, updated:now, expires:now + SLOT});
+        watchBattle(fid);
+      }catch(err){ api = opts.api; paint(`<h2>Couldn’t make a code</h2><p>Check the internet connection and try again.</p><button class="bs-btn" data-a="close">Back</button>`); }
+      busy = false; return;
+    }
+    if(a==='sayCode' && d){ say(codePics(d.code).map(p => p[1]).join(', ')); return; }
     if(a==='close') return close();
-    if(a==='cancel'){ await opts.api.update(id, {status:'ended', endedBy:me.who, endedReason:'invite cancelled', updated:Date.now()}); return close(); }
-    if(a==='decline'){ await opts.api.update(id, {status:'ended', endedBy:me.who, endedReason:'said no thanks', updated:Date.now()}); return close(); }
+    if(a==='cancel'){ await api.update(id, {status:'ended', endedBy:myWho(), endedReason:'invite cancelled', updated:Date.now()}).catch(() => {}); return close(); }
+    if(a==='decline'){ await api.update(id, {status:'ended', endedBy:myWho(), endedReason:'said no thanks', updated:Date.now()}); return close(); }
     if(a==='accept'){
       const why = opts.canStart ? opts.canStart() : '';
       if(why){ paint(`<h2>Can’t play right now</h2><p>${esc(why)}</p><button class="bs-btn" data-a="decline">Tell them no thanks</button><button class="bs-btn" data-a="close">Back</button>`); return; }
-      await opts.api.update(id, {status:'setup', updated:Date.now()}); return;
+      await api.update(id, {status:'setup', updated:Date.now()}); return;
     }
     if(a==='shuffle'){ placing = placeFleet(); sel = null; tip = ''; return render(); }
-    if(a==='ready'){ b.disabled = true; await opts.api.update(id, {['ships.'+s]:placing, ['ready.'+s]:true, updated:Date.now()}); return; }
+    if(a==='ready'){ b.disabled = true; await api.update(id, {['ships.'+s]:placing, ['ready.'+s]:true, updated:Date.now()}); return; }
   });
   /* Placing ships by hand: tap a ship to pick it, tap water to move it there (its front square goes where you tap,
      nudged back inside the board if needed), tap the picked ship again to turn it. Ships can't overlap. */
@@ -385,7 +447,7 @@ function open(opts){
         const prize = opts.onWin ? opts.onWin(d[o].name) : 0;
         if(prize) upd['prize.'+s] = prize;
       }
-      await opts.api.update(id, upd);
+      await api.update(id, upd);
     } finally { busy = false; }
   });
 
