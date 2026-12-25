@@ -467,7 +467,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.69';   // bump on every change so Check for update can see it
+const VERSION = '1.70';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -976,6 +976,25 @@ async function checkUpdate(){
   }catch(e){ toast('Couldn\u2019t check for an update. Check the internet connection and try again.'); }
 }
 
+/* Quiet update: when the app is opened or comes back to the front (and every 30 minutes), it checks for a newer
+   version and reloads to it, unless a game, Fudge Fleet or a pop-up is open. Kids' iPads never reach Settings,
+   so this is how they stay current. */
+let lastAuto = 0;
+async function autoUpdate(){
+  if(document.hidden || Date.now() - lastAuto < 5*60*1000) return;
+  if(document.getElementById('ep-game') || document.getElementById('ep-bs') || document.querySelector('#sheet.open')) return;
+  lastAuto = Date.now();
+  try{
+    const res = await fetch(location.pathname + '?t=' + Date.now(), {cache:'no-store'}); if(!res.ok) return;
+    const m = (await res.text()).match(/const VERSION = '([^']+)'/);
+    if(!m || m[1] === VERSION) return;
+    await fetch(location.href, {cache:'reload'}).catch(() => {});
+    location.reload();
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) autoUpdate(); });
+setTimeout(autoUpdate, 4000); setInterval(autoUpdate, 30*60*1000);
+
 /* ---------- pop-up on a kid's device when something happens ---------- */
 const logsLoaded = {}; let news = [];
 function checkNews(kid){
@@ -1293,7 +1312,7 @@ function kidView(kid){
   const pend = pendingFor(kid), avail = available(kid), goalId = main && main.goals && main.goals[kid], goal = goalId && main.rewards && main.rewards[goalId];
   const little = isLittle(kid);
   if(little) return `<div class="k-${kid} little">${banner()}${littleHead(kid)}${littleWaits(kid)}${littleTabs()}${littleBody(kid)}
-    <div class="foot"><button class="link" data-act="switch">Not ${KIDS[kid].name}?</button></div></div>`;
+    <div class="foot"><button class="link" data-act="switch">Not ${KIDS[kid].name}?</button> <span class="soft">v${VERSION}</span></div></div>`;
   let body = '';
   if(ui.ktab==='prizes'){
     const rewards = sorted(main && main.rewards).sort((a,b)=>a.cost-b.cost);
@@ -1353,7 +1372,7 @@ function kidView(kid){
     ${pend.map(q => `<div class="ask"><div class="label">${esc(q.emoji)} ${esc(q.label)}</div><div>${q.cash ? `You asked to cash out ${q.cost} points.` : 'You asked for this prize.'} Waiting for Mom or Dad to say yes.</div>
         <div class="acts"><button class="btn ghost small" data-act="cancel" data-id="${q.id}">Never mind</button></div></div>`).join('')}
     ${tabs('ktab', [['prizes','Prizes'],['earn','Earn'],['games','Games'],['history','History']])}${body}
-    <div class="foot"><button class="link" data-act="switch">Not ${KIDS[kid].name}?</button></div></div>`;
+    <div class="foot"><button class="link" data-act="switch">Not ${KIDS[kid].name}?</button> <span class="soft">v${VERSION}</span></div></div>`;
 }
 
 /* ---------- parent stats ----------
