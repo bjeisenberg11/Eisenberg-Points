@@ -376,6 +376,73 @@ body.adult .ticket .note{font-size:13.5px;color:var(--soft);opacity:1;margin-top
 .checks label:first-child{border-top:0}
 .checks input{width:20px;height:20px;accent-color:var(--solid);flex:none}
 .checks .grow{flex:1}
+/* picture mode (kids 5 and under): big picture tiles, few words */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-top:6px}
+.tile{background:var(--card);border-radius:20px;padding:12px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;box-shadow:inset 0 0 0 3px var(--kid)}
+.tile.cant{box-shadow:inset 0 0 0 1.5px var(--line)}
+.tile.cant .temo,.tile.cant .tlabel{opacity:.55;filter:grayscale(.5)}
+.tile .temo{font-size:58px;line-height:1.1;background:none;border:0;padding:4px;cursor:pointer}
+.tile .tlabel{font-size:15px;font-weight:600;line-height:1.2}
+.tile .tcost{font-size:20px;font-weight:800}
+.tile .bar{width:100%}
+.tile .btn{width:100%;min-height:52px;font-size:19px}
+.tile.lose{box-shadow:inset 0 0 0 1.5px var(--line)}
+.tile.lose .temo{font-size:42px}
+.lhead{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--card);border-radius:24px;padding:14px 12px 12px;margin-bottom:10px;position:relative;box-shadow:inset 0 0 0 3px var(--kid)}
+.lname{font-size:20px;font-weight:700;color:var(--kid)}
+.lcount{background:none;border:0;padding:4px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.lcount.cheer .fz img{animation:hop .5s ease-out both}
+.lcount.cheer .fz img:nth-child(2n){animation-delay:.08s}
+@keyframes hop{0%{transform:translateY(0) scale(1)}40%{transform:translateY(-12px) scale(1.15)}100%{transform:none}}
+.lzero{font-size:44px;font-weight:800;opacity:.3}
+.lmore{font-size:34px;font-weight:800;color:var(--kid)}
+.lnum{font-size:15px;font-weight:700;opacity:.55}
+.lread{position:absolute;right:8px;top:8px;width:52px;height:52px;border-radius:50%;border:0;background:var(--bg);font-size:26px}
+.fz{display:inline-block;line-height:0;text-align:center}
+.fzg{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.fzn{font-size:18px;font-weight:600;color:var(--soft)}
+.fzn b{font-size:28px;font-weight:800;color:var(--ink)}
+.fzn b.plus{color:var(--plus)} .fzn b.minus{color:var(--minus)}
+.lh .fzn b{font-size:22px;color:inherit}
+.lbign{font-size:52px;font-weight:800;line-height:1;color:var(--ink);margin-left:6px}
+.fz img{margin:1px;vertical-align:middle}
+.fz img.off{filter:grayscale(1);opacity:.22}
+.ltabs{display:flex;gap:8px;margin:6px 0 10px}
+.ltabs button{flex:1;min-height:64px;border:0;border-radius:20px;background:var(--card);font-size:34px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.ltabs button[aria-selected=true]{background:var(--kid);box-shadow:none}
+.lbig{font-size:34px!important;min-height:60px!important}
+.lasked{font-size:34px;min-height:60px;display:grid;place-items:center}
+.lminus{display:flex;align-items:center;gap:2px;color:var(--minus);font-weight:800;font-size:22px}
+.lsec{font-size:34px;text-align:center;margin:16px 0 4px}
+.lempty{font-size:56px;text-align:center;padding:30px 0;opacity:.6}
+.lwait{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:20px;padding:8px 10px;margin-bottom:8px;box-shadow:inset 0 0 0 2px var(--line)}
+.lwait .lw{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;font-size:36px;padding:0}
+.lwait .lwp{font-size:28px}
+.lwait .lx{width:56px;height:56px;border-radius:50%;border:0;background:var(--bg);font-size:24px}
+.lhist{display:flex;flex-direction:column;gap:6px}
+.lh{display:flex;align-items:center;gap:8px;background:var(--card);border:0;border-radius:16px;padding:8px 12px;min-height:52px;color:var(--plus);font-weight:800;font-size:20px}
+.lh.neg{color:var(--minus)}
+.lh.neg .fz img{filter:grayscale(.6) sepia(.4) hue-rotate(-30deg);opacity:.7}
+.lhe{font-size:32px}
+.lclock{display:block;margin:4px auto 12px;width:96px;height:96px;border-radius:50%;border:0;background:conic-gradient(var(--kid) var(--deg), var(--line) 0);position:relative}
+.lclock span{position:absolute;inset:10px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:40px}
+.lclock.none{opacity:.5}
+.lstrip{display:flex;align-items:center;gap:8px;margin-top:6px;background:none;border:0;padding:0;cursor:pointer;color:inherit}
+.lstrip .cells{display:flex;gap:3px}
+.lstrip .cells i{width:16px;height:16px;border-radius:4px;background:rgba(0,0,0,.12)}
+.lstrip .cells i.on{background:#8b3b1d;box-shadow:inset 0 -4px 0 #5c2410}
+.lstrip .tgt{font-size:30px}
+.lstrip .yay{font-size:17px;font-weight:700}
+/* emoji picker under an emoji box */
+.emopick{grid-column:1/-1;background:var(--card);border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);padding:8px;margin:-4px 0 12px}
+.emopick .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.emopick .chips button{flex:none;border:0;border-radius:999px;padding:7px 12px;background:var(--bg);font:inherit;font-size:14px;color:inherit}
+.emopick .chips button[aria-pressed=true]{background:var(--solid);color:var(--on-solid)}
+.emopick .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px}
+.emopick .grid button{border:0;background:none;font-size:28px;height:46px;border-radius:10px}
+.emopick .grid button:active{background:var(--bg)}
+.field select{width:100%;padding:12px 10px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:16px;color:var(--ink);font-family:inherit;min-height:50px}
+hr.sep{border:0;border-top:1.5px solid var(--line);margin:4px 0 12px}
 </style>
 </head>
 <body>
@@ -400,7 +467,7 @@ const FIREBASE_CONFIG = {
   appId: "1:271302574571:web:3eeb4d2949fb5a4b3819ae"
 };
 
-const VERSION = '1.68';   // bump on every change so Check for update can see it
+const VERSION = '1.69';   // bump on every change so Check for update can see it
 
 const KIDS = { emmie:{name:'Emmie',emoji:'🎨'}, dawson:{name:'Dawson',emoji:'⚾'} };
 const PARENTS = { mom:{name:'Mom',emoji:'👩'}, dad:{name:'Dad',emoji:'👨'} };
@@ -604,13 +671,34 @@ function loadGames(){
 /* ---------- Fudge Fleet (Battleship-style): two players on their own devices (battle.js) ---------- */
 const BS_PTS = 1;   /* points for a kid who wins */
 const bsOn = () => !(main && main.gamesOff && main.gamesOff.battleship);
+const bsFriendsOn = () => bsOn() && !(main && main.gamesOff && main.gamesOff.battlefriends);
+/* Fudge Fleet with kids in Brownie Points families: the shared game boards live in the Brownie Points database
+   (matches/<code>_<slot>), so this device signs in there anonymously, just for those boards. Nothing else is shared. */
+const BP_CONFIG = {apiKey:'AIzaSyDyubqXHsO4GXvzBkb8Df6yb8jCNfOlIjk', authDomain:'brownie-points-family.firebaseapp.com', projectId:'brownie-points-family'};
+let bpF = null;
+function bpFriends(){
+  if(bpF) return bpF;
+  const base = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  bpF = Promise.all([import(base+'firebase-app.js'), import(base+'firebase-firestore.js'), import(base+'firebase-auth.js')]).then(async ([{initializeApp, getApps}, fs, au]) => {
+    const app = getApps().find(a => a.name==='bp') || initializeApp(BP_CONFIG, 'bp'), db = fs.getFirestore(app), auth = au.getAuth(app);
+    if(!auth.currentUser) await au.signInAnonymously(auth);
+    return {
+      uid: auth.currentUser.uid,
+      create: (id, data) => fs.setDoc(fs.doc(db,'matches',id), data),
+      update: (id, f) => fs.updateDoc(fs.doc(db,'matches',id), f),
+      sub: (id, cb) => fs.onSnapshot(fs.doc(db,'matches',id), x => cb(x.exists() ? {id:x.id, ...x.data()} : null), () => cb(null)),
+      get: async id => { try{ const x = await fs.getDoc(fs.doc(db,'matches',id)); return x.exists() ? {id:x.id, ...x.data()} : null; }catch(e){ return null; } }
+    };
+  }).catch(() => { bpF = null; return null; });
+  return bpF;
+}
 let bsLoading = null, bsWatch = null;
 function loadBattle(){
   if(window.EPBattle) return Promise.resolve();
   return bsLoading = bsLoading || new Promise((res,rej) => { const sc = document.createElement('script'); sc.src = 'battle.js?v='+VERSION; sc.onload = res; sc.onerror = () => { bsLoading = null; sc.remove(); rej(); }; document.head.appendChild(sc); });
 }
 const bsPeople = () => [...Object.entries(KIDS).map(([who,k]) => ({who, name:k.name, emoji:k.emoji, kid:true})), ...Object.entries(PARENTS).map(([who,p]) => ({who, name:p.name, emoji:p.emoji, kid:false}))];
-function bsMe(){ const r = role(), p = KIDS[r] || PARENTS[r]; return p ? {who:r, name:p.name} : null; }
+function bsMe(){ const r = role(), p = KIDS[r] || PARENTS[r]; return p ? {who:r, name:p.name, emoji:p.emoji||''} : null; }
 function openBattle(battle){
   const me = bsMe(); if(!me) return;
   if(!store || !store.battle) return toast('Fudge Fleet needs sync to be connected.');
@@ -618,7 +706,7 @@ function openBattle(battle){
   let pending = 0;
   const bank = () => (main && main.gameTime && main.gameTime[me.who]) || 0;
   const flush = () => { const n = Math.floor(pending); if(n<1) return; pending -= n; main.gameTime[me.who] = bank()-n; run(store.apply({set:{['gameTime.'+me.who]:INC(-n)}})); };
-  loadBattle().then(() => window.EPBattle.open({ me, people: bsPeople(), api: store.battle, battle,
+  Promise.all([loadBattle(), bsFriendsOn() ? bpFriends() : null]).then(([, friends]) => window.EPBattle.open({ me, people: bsPeople(), api: store.battle, friends, battle,
     canStart: () => !bsOn() ? 'Fudge Fleet is turned off.' : kid && gameSecs(me.who) <= 0 ? 'You need game time to play. Earn some from the Earn list.' : '',
     time: kid ? { left: () => Math.max(0, bank()-pending), spend: sec => { if(bank()-pending <= 0) return; pending += sec; if(pending >= 15) flush(); }, flush } : null,
     onWin: oppName => {
@@ -836,7 +924,7 @@ function cashRateSheet(){
 function requestPrize(kid, rid){
   const r = main.rewards[rid]; if(!r || available(kid) < r.cost) return;
   run(store.apply({ set:{['requests.'+uid()]:{kid,label:r.label,emoji:r.emoji,cost:r.cost,ts:Date.now()}} }));
-  toast('Asked for it. Mom or Dad will get back to you.');
+  if(!isLittle(kid)) toast('Asked for it. Mom or Dad will get back to you.');
 }
 function askPoints(kid, v){
   const id = uid();
@@ -971,7 +1059,7 @@ function itemSheet(kind, id, neg){
     <h3>${id?'Edit':'Add'} ${isB?'a way to earn or lose points':'a prize'}</h3>
     ${isB ? `<div class="seg"><label><input type="radio" name="dir" value="1" ${it ? (it.pts>=0?'checked':'') : (neg?'':'checked')}><span>Earns points</span></label><label><input type="radio" name="dir" value="-1" ${it ? (it.pts<0?'checked':'') : (neg?'checked':'')}><span>Loses points</span></label></div>`:''}
     <div class="two">
-      <label class="field"><span>Emoji</span><input name="emoji" value="${esc(it?it.emoji:(isB?'⭐':'🎁'))}" maxlength="8" style="text-align:center"></label>
+      <label class="field"><span>Emoji</span><input name="emoji" value="${esc(it?it.emoji:(isB?'⭐':'🎁'))}" maxlength="8" style="text-align:center" data-emopick="${isB?'acts':'prizes'}"></label>
       <label class="field"><span>${isB?'What they did':'Prize'}</span><input name="label" value="${esc(it?it.label:'')}" maxlength="60" ${id?'':'autofocus'}></label>
     </div>
     <label class="field"><span>${isB?'Points':'Cost in points'}</span><input name="n" type="number" inputmode="numeric" min="1" max="999" value="${n===''?'':Math.abs(n)}"></label>
@@ -1054,6 +1142,125 @@ function ticket(kid, opts={}){
     ? `<button class="ticket k-${kid}" data-act="kid" data-id="${kid}" aria-pressed="${ui.kid===kid || ui.kid==='both'}">${inner}</button>`
     : `<div class="ticket k-${kid}">${inner}</div>`;
 }
+const pOr = () => 'Mom or Dad';
+/* ---------- picture mode ----------
+   Kids 5 and under (by the age a parent entered in Settings › Kids, main.kidInfo) get big picture tiles, a brownie bar toward the next prize,
+   and can tap any picture to hear its name. A parent can turn it on or off per kid there too (kidInfo.<kid>.pic). */
+function isLittle(kid){ const k = Object.assign({}, KIDS[kid], main && main.kidInfo && main.kidInfo[kid]); return k.pic===true || (k.pic!==false && k.age>0 && k.age<=5); }
+function sayIt(text){
+  try{ if(!window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = .95; u.pitch = 1.1;
+    u.onend = u.onerror = () => { const c = window.__epAC; if(c && c.state!=='running'){ const r = c.resume(); if(r && r.catch) r.catch(() => {}); } };
+    speechSynthesis.speak(u); }catch(e){}
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-say]'); if(t) sayIt(t.dataset.say); });
+/* Points are shown as little Fudges to count (rows of 5, which small kids can take in at a glance).
+   Prize costs are Fudge slots that fill in, like a sticker chart. Past 20, a bar and the number take over. */
+const FT = 'fudge-token.webp';
+const fz = (on, off, size) => { let h = ''; for(let i = 0; i < on + off; i++){ if(i && i % 5 === 0) h += '<br>'; h += `<img src="${FT}" alt="" class="${i < on ? 'on' : 'off'}" style="width:${size}px">`; } return `<span class="fz">${h}</span>`; };
+/* Fudges with their number beside them, so kids count and see the numeral together */
+const fzn = (on, off, size, label) => `<span class="fzg">${fz(on, off, size)}<span class="fzn">${label}</span></span>`;
+const nPts = n => `${n} brownie ${Math.abs(n)===1 ? 'point' : 'points'}`;
+function littleHead(kid){
+  const avail = Math.max(0, available(kid)), cheer = lastBal[kid]!==undefined && bal(kid) > lastBal[kid];
+  if(cheer) setTimeout(cheerSound, 50);
+  const shown = Math.min(avail, 20);
+  return `<div class="lhead"><div class="lname">${esc(KIDS[kid].emoji||'')} ${esc(KIDS[kid].name)}</div>
+    <button type="button" class="lcount${cheer ? ' cheer' : ''}" data-say="You have ${nPts(avail)}." aria-label="${nPts(avail)}">${avail ? fz(shown, 0, 34) : ''}${avail > 20 ? '<span class="lmore">+</span>' : ''}<span class="lbign">${avail}</span></button>
+    <button type="button" class="lread" data-act="readall" aria-label="Read this page out loud">🔊</button></div>`;
+}
+/* a request waiting for a parent: hourglass, the thing asked for, the parents' faces, and an ✖️ to take it back */
+function littleWaits(kid){
+  const pe = Object.values(PARENTS).map(p => esc(p.emoji||'🧑')).join('');
+  const card = (q, act, what) => `<div class="lwait"><button type="button" class="lw" data-say="${esc(`Waiting for ${pOr()} to say yes to ${what}.`)}"><span>⏳</span><span>${esc(q.emoji)}</span><span class="lwp">${pe}</span></button>
+    <button class="lx" data-act="${act}" data-id="${q.id}" data-say="Never mind." aria-label="Never mind">✖️</button></div>`;
+  return petitionsFor(kid).map(q => card(q, 'unpetition', q.label)).join('') + pendingFor(kid).map(q => card(q, 'cancel', q.cash ? 'cash' : q.label)).join('');
+}
+function littleTabs(){
+  const t = ui.ktab==='history' ? 'earn' : ui.ktab;
+  return `<div class="ltabs" role="tablist">${[['prizes','🎁','Prizes'],['earn','⭐','Earn points'],['games','🎮','Games']].map(([id, ic, nm]) =>
+    `<button role="tab" aria-selected="${t===id}" data-act="tab" data-key="ktab" data-id="${id}" data-say="${nm}" aria-label="${nm}">${ic}</button>`).join('')}</div>`;
+}
+function littleBody(kid){
+  const avail = Math.max(0, available(kid)), tab = ui.ktab==='history' ? 'earn' : ui.ktab;
+  if(tab==='prizes'){
+    const rewards = sorted(main && main.rewards).sort((a,b)=>a.cost-b.cost);
+    if(!rewards.length) return `<div class="lempty">🎁❔</div>`;
+    return `<div class="tiles">${rewards.map(r => { const can = avail >= r.cost, have = Math.min(avail, r.cost);
+      const cost = r.cost <= 20 ? fzn(have, r.cost - have, 22, `<b>${have}</b> of <b>${r.cost}</b>`) : `<div class="bar"><i style="width:${Math.round(have/r.cost*100)}%"></i></div><div class="fzn"><b>${have}</b> of <b>${r.cost}</b></div>`;
+      const say = can ? `${r.label}. You have enough! Tap the present to ask.` : `${r.label}. You need ${r.cost - avail} more.`;
+      return `<div class="tile${can?'':' cant'}"><button type="button" class="temo" data-say="${esc(say)}" aria-label="${esc(r.label)}">${esc(r.emoji)}</button>
+        <div class="tlabel">${esc(r.label)}</div>${cost}
+        ${can ? `<button class="btn gold lbig" data-act="request" data-id="${r.id}" data-say="${esc(`You asked for ${r.label}! ${pOr()} will say yes or no.`)}" aria-label="Ask for ${esc(r.label)}">🎁</button>` : ''}</div>`; }).join('')}</div>`;
+  }
+  if(tab==='earn'){
+    const bs = byPts(sorted(main && main.behaviors)), up = bs.filter(b=>b.pts>0), down = bs.filter(b=>b.pts<0);
+    const asked = new Set(petitionsFor(kid).map(q => q.bid).filter(Boolean));
+    const worth = (n, cls) => fzn(Math.abs(n) <= 5 ? Math.abs(n) : 1, 0, 22, `<b class="${cls}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b>`);
+    const hist = (logs[kid] || []).slice(0, 8);
+    return `<div class="tiles">${up.map(b => `<div class="tile"><button type="button" class="temo" data-say="${esc(`${b.label}. You get ${nPts(b.pts)}.`)}" aria-label="${esc(b.label)}">${esc(b.emoji)}</button>
+        <div class="tlabel">${esc(b.label)}</div>${worth(b.pts, 'plus')}
+        ${asked.has(b.id) ? `<div class="lasked" aria-label="Asked">⏳</div>` : `<button class="btn gold lbig" data-act="petition" data-id="${b.id}" data-say="${esc(`You told ${pOr()}: ${b.label}! They will check.`)}" aria-label="I did this">👍</button>`}</div>`).join('') || '<div class="lempty">⭐❔</div>'}</div>
+      ${down.length ? `<div class="lsec" aria-label="Things that lose points">🙁</div><div class="tiles">${down.map(b => `<div class="tile lose"><button type="button" class="temo" data-say="${esc(`${b.label}. You lose ${nPts(-b.pts)}.`)}" aria-label="${esc(b.label)}">${esc(b.emoji)}</button><div class="tlabel">${esc(b.label)}</div><div class="lminus">${worth(b.pts, 'minus')}</div></div>`).join('')}</div>` : ''}
+      ${hist.length ? `<div class="lsec" aria-label="What happened">📖</div><div class="lhist">${hist.map(e => { const n = e.pts || 0, gone = n < 0;
+        return `<button type="button" class="lh${gone ? ' neg' : ''}" data-say="${esc(`${e.label}. ${n >= 0 ? 'Plus' : 'Minus'} ${Math.abs(n)}.`)}"><span class="lhe">${esc(e.emoji || '⭐')}</span><span class="lhs">${gone ? '−' : '+'}</span>${fzn(Math.min(Math.abs(n), 5), 0, 18, `<b>${Math.abs(n)}</b>`)}</button>`; }).join('')}</div>` : ''}`;
+  }
+  /* games: big tiles; game time as a clock that empties (full at 30 minutes) */
+  const secs = gameSecs(kid), mins = Math.ceil(secs / 60), deg = Math.min(360, Math.round(secs / 1800 * 360));
+  const clock = `<button type="button" class="lclock${secs ? '' : ' none'}" data-say="${secs ? `You have ${mins} ${mins===1?'minute':'minutes'} of game time.` : 'No game time yet. Earn some on the star page.'}" style="--deg:${deg}deg" aria-label="Game time"><span>⏰</span></button>`;
+  const games = kidGames().map(g => `<div class="tile${secs ? '' : ' cant'}"><button type="button" class="temo" data-say="${esc(g.name)}" aria-label="${esc(g.name)}">${g.emoji}</button><div class="tlabel">${esc(g.name)}</div>
+      ${secs ? `<button class="btn gold lbig" data-act="play" data-id="${g.id}" data-say="Let’s play ${esc(g.name)}!" aria-label="Play ${esc(g.name)}">▶️</button>` : ''}</div>`).join('');
+  const fleet = bsOn() ? `<div class="tile${secs ? '' : ' cant'}"><button type="button" class="temo" data-say="Fudge Fleet. Play with someone on another iPad." aria-label="Fudge Fleet">⚓</button><div class="tlabel">Fudge Fleet</div>
+      ${secs ? `<button class="btn gold lbig" data-act="battle" data-say="Fudge Fleet!" aria-label="Play Fudge Fleet">▶️</button>` : ''}</div>` : '';
+  return `${clock}<div class="tiles">${games}${fleet}</div>`;
+}
+/* the 🔊 button: reads out what this page is for */
+function readAll(kid){
+  const avail = Math.max(0, available(kid)), tab = ui.ktab==='history' ? 'earn' : ui.ktab;
+  let t = `You have ${nPts(avail)}. `;
+  if(tab==='prizes'){
+    const rs = sorted(main && main.rewards).sort((a,b)=>a.cost-b.cost), can = rs.filter(r => r.cost <= avail);
+    t += can.length ? `You can ask for ${can.map(r => r.label).join(', or ')}. Tap the present to ask.` : rs.length ? `Keep going! ${rs[0].label} needs ${rs[0].cost - avail} more.` : '';
+  } else if(tab==='earn') t += `Did one of these? Tap the thumbs up, and ${pOr()} will check.`;
+  else { const m = Math.ceil(gameSecs(kid)/60); t += m ? `You have ${m} minutes of game time. Tap play.` : 'No game time yet. Earn some on the star page.'; }
+  sayIt(t);
+}
+/* a short happy jingle when points come in */
+function cheerSound(){
+  try{ const A = window.AudioContext || window.webkitAudioContext; if(!A) return;
+    const c = window.__epAC || (window.__epAC = new A()); if(c.state !== 'running'){ const r = c.resume(); if(r && r.catch) r.catch(() => {}); }
+    const t = c.currentTime + .03;
+    [523, 659, 784, 1047].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + i*.09); g.gain.linearRampToValueAtTime(.18, t + i*.09 + .01); g.gain.exponentialRampToValueAtTime(.001, t + i*.09 + .25);
+      o.connect(g); g.connect(c.destination); o.start(t + i*.09); o.stop(t + i*.09 + .3); }); }catch(e){}
+}
+/* ---------- emoji picker ----------
+   Tapping an emoji box opens a grid of pictures grouped by theme under it; tap one to use it. Typing still works. */
+const EMO_SETS = {
+  Chores:'🛏️ 🧹 🧺 🧽 🍽️ 🗑️ 🪥 🧼 🚿 👕 🧦 👟 🐶 🐱 🐠 🌱 🪴 🧸 📦 🚗 🧤 🫧 🪣 🛁',
+  School:'📚 ✏️ 📝 🎒 📖 🔢 🔤 🎨 🎹 🎻 🎺 🥁 🧮 🔬 🌍 🧩 🗣️ 🙋 💡 🏫 📐 ✂️ 📏 🖍️',
+  Kindness:'🤝 🤗 💕 ❤️ 😊 🙏 👏 🌟 ⭐ 🫶 🎁 💌 🧡 🙌 😇 👍 🤲 💐 🌈 ✨ 🥰 😄 🫂 ☀️',
+  Healthy:'🥦 🍎 🥕 🍌 🥛 💧 🦷 😴 🏃 ⚽ 🏀 🚴 🏊 🧘 🤸 🛌 🥗 🍓 🫐 🥚 🍞 🧃 ⛹️ 🎾',
+  Treats:'🍦 🍪 🍩 🍫 🍭 🍬 🧁 🍰 🍕 🍟 🍿 🥤 🍔 🌮 🥞 🧇 🍉 🍒 🎂 🍡 🥨 🍝 🥯 🍧',
+  Fun:'🎮 📱 📺 🎬 🎢 🎡 🏖️ 🏕️ 🛝 🏞️ 🚲 🛴 🎳 ⛸️ 🎟️ 🪁 🎈 🎉 🦄 🦖 🚀 🏰 🎨 🧩',
+  Oops:'😠 😤 🙅 👊 💢 😭 🙉 🚫 ⏰ 📵 🗯️ 😒 🤥 😩 🛑 👎 💥 🙄 😡 ⛔ 🔇 🧨 🐌 🤐',
+  Kids:'👧 👦 🧒 👶 🧑 👩 👨 👵 👴 🐶 🐱 🐰 🦊 🐻 🐼 🐯 🦁 🐸 🐵 🦄 🐲 🐧 🦋 🌟'
+};
+const EMO_START = {acts:'Chores', prizes:'Treats', people:'Kids'};
+function emoPick(inp, set){
+  const field = inp.closest('.field'), row = field.parentElement;
+  const old = row.parentElement.querySelector('.emopick'); if(old){ const same = old.dataset.for === inp.name; old.remove(); if(same && !set) return; }
+  const cur = set || EMO_START[inp.dataset.emopick] || 'Chores';
+  const el = document.createElement('div'); el.className = 'emopick'; el.dataset.for = inp.name;
+  el.innerHTML = `<div class="chips">${Object.keys(EMO_SETS).map(k => `<button type="button" data-set="${k}" aria-pressed="${k===cur}">${k}</button>`).join('')}</div>
+    <div class="grid">${EMO_SETS[cur].split(' ').map(e => `<button type="button" data-emo="${e}">${e}</button>`).join('')}</div>`;
+  el.onclick = e => {
+    const c = e.target.closest('[data-set]'); if(c){ emoPick(inp, c.dataset.set); return; }
+    const b = e.target.closest('[data-emo]'); if(b){ inp.value = b.dataset.emo; inp.dispatchEvent(new Event('input', {bubbles:true})); el.remove(); }
+  };
+  row.after(el);
+  if(set){ const chip = el.querySelector('[aria-pressed=true]'); if(chip) chip.scrollIntoView({block:'nearest', inline:'nearest'}); }
+}
+document.addEventListener('click', e => { const i = e.target.closest('input[data-emopick]'); if(i) emoPick(i); });
 function tabs(key, items, size){
   return `<div class="tabs${size ? ' '+size : ''}" role="tablist">${items.map(([id,label]) => `<button role="tab" aria-selected="${ui[key]===id}" data-act="tab" data-key="${key}" data-id="${id}">${label}</button>`).join('')}</div>`;
 }
@@ -1084,6 +1291,9 @@ function pickerView(){
 
 function kidView(kid){
   const pend = pendingFor(kid), avail = available(kid), goalId = main && main.goals && main.goals[kid], goal = goalId && main.rewards && main.rewards[goalId];
+  const little = isLittle(kid);
+  if(little) return `<div class="k-${kid} little">${banner()}${littleHead(kid)}${littleWaits(kid)}${littleTabs()}${littleBody(kid)}
+    <div class="foot"><button class="link" data-act="switch">Not ${KIDS[kid].name}?</button></div></div>`;
   let body = '';
   if(ui.ktab==='prizes'){
     const rewards = sorted(main && main.rewards).sort((a,b)=>a.cost-b.cost);
@@ -1379,6 +1589,7 @@ function settingsView(){
   return `<h1>Settings</h1>
     <h2>Rewards</h2><div class="list">${row('data-act="cashrate"', 'Cash-out rate', 'Kids can trade points for dollars', `${cashRate()} pts = $1`)}</div>
     <p class="soft hint">Activities and prizes are edited where you use them: tap Edit next to Quick award or Prizes on the Kids tab.</p>
+    <h2>Kids</h2><div class="list">${row('data-act="kidinfo"', 'Ages and picture mode', Object.keys(KIDS).map(k => KIDS[k].name + (isLittle(k) ? ': picture mode' : '')).join(', '))}</div>
     <h2>Games</h2><div class="list">
       ${bsOn() ? row('data-act="battle"', 'Play Fudge Fleet', 'Brownie battleships: challenge a kid or the other parent on their device', null) : ''}
       ${row('data-act="gamesel"', 'Games kids can play', 'Choose which games show up for the kids', kidGames().length===GAMES.length && bsOn() ? 'All' : (kidGames().length + (bsOn()?1:0))+' of '+(GAMES.length+1))}
@@ -1391,15 +1602,32 @@ function settingsView(){
       <div class="row"><span class="grow label">Version</span><span class="pts">${VERSION}</span></div>
       ${row('data-act="update"', 'Check for update', '', null)}</div>`;
 }
+/* ages and picture mode per kid (main.kidInfo.<kid>.age / .pic) */
+function kidInfoSheet(){
+  const ki = (main && main.kidInfo) || {};
+  openSheet(`<h3>Ages and picture mode</h3><p class="soft">Picture mode gives a kid a screen with no reading: points shown as little Fudges to count, big picture buttons, and every picture talks when tapped. It turns on by itself for kids 5 and under. Tip: for little kids, price prizes at 3 to 10 points so they can count them.</p>
+    ${Object.entries(KIDS).map(([id,k]) => { const p = ki[id] || {}; return `<h2>${esc(k.emoji)} ${esc(k.name)}</h2><div class="two"><label class="field"><span>Age</span><input name="a_${id}" value="${p.age||''}" type="number" inputmode="numeric" min="1" max="17" placeholder="–" style="text-align:center"></label>
+      <label class="field"><span>Picture mode</span><select name="pm_${id}"><option value=""${p.pic==null?' selected':''}>Auto (5 and under)</option><option value="1"${p.pic===true?' selected':''}>On</option><option value="0"${p.pic===false?' selected':''}>Off</option></select></label></div>`; }).join('')}
+    <div class="acts2"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Save</button></div>`,
+    f => {
+      const set = {};
+      for(const id of Object.keys(KIDS)){
+        const p = ki[id] || {}, a = Math.round(+f['a_'+id].value), age = a>=1 && a<=17 ? a : 0, pm = f['pm_'+id].value, pic = pm==='1' ? true : pm==='0' ? false : null;
+        if(age !== (p.age||0)) set[`kidInfo.${id}.age`] = age || DEL;
+        if(pic !== (p.pic==null ? null : p.pic)) set[`kidInfo.${id}.pic`] = pic==null ? DEL : pic;
+      }
+      if(Object.keys(set).length){ run(store.apply({set})); toast('Saved.'); }
+    });
+}
 function gameSelSheet(){
   const off = (main && main.gamesOff) || {};
   openSheet(`<h3>Games kids can play</h3><p class="soft">Turned-off games don’t show up for the kids and don’t count toward the monthly game score. You can still test every game.</p>
-    <div class="list checks">${[...GAMES, {id:'battleship', emoji:'⚓', name:'Fudge Fleet (2 players)'}].map(g => `<label><input type="checkbox" name="g_${g.id}"${off[g.id] ? '' : ' checked'}><span class="emo">${g.emoji}</span><span class="grow">${g.name}</span></label>`).join('')}</div>
+    <div class="list checks">${[...GAMES, {id:'battleship', emoji:'⚓', name:'Fudge Fleet (2 players)'}, {id:'battlefriends', emoji:'🤝', name:'Fudge Fleet with friends from other families'}].map(g => `<label><input type="checkbox" name="g_${g.id}"${off[g.id] ? '' : ' checked'}><span class="emo">${g.emoji}</span><span class="grow">${g.name}</span></label>`).join('')}</div>
     <div class="msg"></div>
     <div class="acts2"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Save</button></div>`,
     f => {
       const set = {}; let on = 0;
-      for(const g of [...GAMES, {id:'battleship'}]){ const c = f['g_'+g.id].checked; if(c) on++; if(c && off[g.id]) set['gamesOff.'+g.id] = DEL; if(!c && !off[g.id]) set['gamesOff.'+g.id] = true; }
+      for(const g of [...GAMES, {id:'battleship'}, {id:'battlefriends'}]){ const c = f['g_'+g.id].checked; if(c) on++; if(c && off[g.id]) set['gamesOff.'+g.id] = DEL; if(!c && !off[g.id]) set['gamesOff.'+g.id] = true; }
       if(!on){ f.querySelector('.msg').textContent = 'Leave at least one game on.'; return false; }
       if(Object.keys(set).length){ run(store.apply({set})); toast('Saved.'); }
     });
@@ -1498,7 +1726,9 @@ document.addEventListener('click', e => {
     if(isParent(r) || !(main && main.pinHash)) out(); else pinSheet('enter', out);
   }
   else if(KIDS[r]){
-    if(act==='request') requestPrize(r, id);
+    if(act==='kidinfo') kidInfoSheet();
+    else if(act==='readall') readAll(r);
+    else if(act==='request'){ requestPrize(r, id); if(isLittle(r)) cheerSound(); }
     else if(act==='cash') cashSheet(r);
     else if(act==='mgoal') moneyGoalSheet(r);
     else if(act==='cancel') cancelRequest(id);

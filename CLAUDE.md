@@ -27,6 +27,7 @@ Its main selling point is simplicity. Don't add features, settings or screens th
 | `games.js` | The arcade (eight original canvas games, including Fudge Flight and Fudge Dash), loaded on demand. Exposes `window.EPGames.open(opts)`. |
 | `battle.js` | Two-player Fudge Fleet (battleship-style) over sync, loaded on demand. Shared verbatim with Brownie Points. |
 | `icon.png` | Home-screen icon (Fudge on white with a blue "Eisenberg" band, to tell it apart from Brownie Points). |
+| `fudge-token.webp` | Small Fudge cut from the mascot art, used to count points in picture mode. |
 | `mascot.webp` | Fudge, the brownie mascot shown above each kid's points. Same artwork as Brownie Points. |
 | `*.png` (the rest) | Screenshots from past design reviews. Not referenced by the app. |
 | `docs/` | `handoff.md`, `roadmap.md`. |
