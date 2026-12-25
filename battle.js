@@ -9,7 +9,8 @@
    }
    open() also takes: battle (id to resume), canStart() -> '' or a reason, time: {left(), spend(sec), flush()} or null,
                       onWin(oppName), onClose().
-   watch() also takes: onOpen(id), allowed() -> bool.
+   watch() also takes: onOpen(id, game), allowed() -> bool. The banner also shows Fudge Pong invites (docs with game:'pong'
+   share the collection), and onOpen gets 'pong' for those.
    Battle doc: {a:{who,name}, b:{who,name}, status:'invite'|'setup'|'play'|'done'|'ended', ships:{a,b}, ready:{a,b},
                 shots:{a:{idx:ts}, b:{idx:ts}}, turn, winner, last, endedBy, ts, updated} */
 (function(){
@@ -366,7 +367,7 @@ function open(opts){
     paint(`<div class="bs-big">⚓</div><h2>Looking for the game…</h2>`);
     try{
       let found = null;
-      for(const sl of [slotNow(), slotNow()-1]){ const x = await opts.friends.get(code + '_' + sl); if(x && x.status==='wait' && !x.b && x.expires > now && x.a.uid!==opts.friends.uid){ found = x; break; } }
+      for(const sl of [slotNow(), slotNow()-1]){ const x = await opts.friends.get(code + '_' + sl); if(x && !x.game && x.status==='wait' && !x.b && x.expires > now && x.a.uid!==opts.friends.uid){ found = x; break; } }
       if(!found) throw 0;
       api = opts.friends;
       await api.update(found.id, {b:{who:myWho(), name:me.name, emoji:me.emoji||'', uid:opts.friends.uid}, status:'setup', updated:Date.now()});
@@ -466,18 +467,18 @@ function watch(opts){
   const show = () => {
     if(opts.allowed && !opts.allowed()) { bar.hidden = true; return; }
     const now = Date.now(), me = opts.me();
-    const mine = list.filter(d => (d.a.who===me || d.b.who===me) && ['invite','setup','play'].includes(d.status) && now - (d.updated||d.ts||0) < STALE && !hidden.has(d.id + d.status) && !(cur && cur.id()===d.id));
+    const mine = list.filter(d => (d.a.who===me || d.b.who===me) && ['invite','setup','play'].includes(d.status) && now - (d.updated||d.ts||0) < STALE && !hidden.has(d.id + d.status) && !(cur && cur.id()===d.id) && !(window.EPPong && EPPong._cur() && EPPong._cur().id()===d.id));
     const inc = mine.find(d => d.status==='invite' && d.b.who===me), going = mine.find(d => d.status!=='invite');
     const d = inc || going;
     if(!d){ bar.hidden = true; return; }
-    const opp = d.a.who===me ? d.b.name : d.a.name;
+    const opp = d.a.who===me ? d.b.name : d.a.name, nm = d.game==='pong' ? '🏓 Fudge Pong' : '⚓ Fudge Fleet', ic = nm.slice(0, 2);
     bar.innerHTML = inc
-      ? `<span class="t">⚓ <b>${esc(opp)}</b> wants to play Fudge Fleet</span><button class="go" data-a="open">Play</button><button data-a="later">Later</button>`
-      : `<span class="t">⚓ Fudge Fleet with <b>${esc(opp)}</b> is going</span><button class="go" data-a="open">Open</button><button data-a="later">✕</button>`;
-    bar.dataset.id = d.id; bar.dataset.k = d.id + d.status; bar.hidden = false;
+      ? `<span class="t">${ic} <b>${esc(opp)}</b> wants to play ${nm.slice(3)}</span><button class="go" data-a="open">Play</button><button data-a="later">Later</button>`
+      : `<span class="t">${ic} ${nm.slice(3)} with <b>${esc(opp)}</b> is going</span><button class="go" data-a="open">Open</button><button data-a="later">✕</button>`;
+    bar.dataset.id = d.id; bar.dataset.game = d.game || ''; bar.dataset.k = d.id + d.status; bar.hidden = false;
   };
   bar.onclick = e => { const b = e.target.closest('button'); if(!b) return;
-    if(b.dataset.a==='open'){ bar.hidden = true; opts.onOpen(bar.dataset.id); }
+    if(b.dataset.a==='open'){ bar.hidden = true; opts.onOpen(bar.dataset.id, bar.dataset.game); }
     else { hidden.add(bar.dataset.k); show(); } };
   const un = opts.api.subActive(rows => { list = rows; show(); });
   const t = setInterval(show, 4000);
