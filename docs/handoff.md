@@ -3,9 +3,10 @@
 _Rewrite this file at the end of every session. Keep it to what the next session needs: current state, anything half-done, known problems. Old detail belongs in git history, not here._
 
 **Last updated:** 2026-12-22
-**Live version:** 1.67
+**Live version:** 1.68
 
 ## Current state
+- v1.68: Arcade on iPads in landscape: Fudge Flight and Fudge Dash get a wider world when the screen is sideways (`W` is now set per round in `fresh()` from the stage shape, 240–560 wide; `WIDE` set) and the empty control columns are dropped for tap-only games (`#ep-game.tap`). The other six keep their portrait boards (maze, brick wall, block well and so on are designed that way), sized to the full height with the controls at the sides. Turning the iPad mid-round keeps the current shape until the next round. bgCache now also rebuilds when W changes.
 - v1.67: battle.js updated to match Brownie Points 1.25 (adds games with other families). Eisenberg Points doesn't pass `friends`, so that option doesn't show here; Fudge Fleet works as before.
 - v1.66: Sound still missing on the owner's devices after 1.17 (worked before 1.15). Suspect: Fudge Fleet (1.15) added a second AudioContext plus a silent speechSynthesis 'unlock', which can leave iOS Web Audio stuck. Now games.js and battle.js share one context via `sharedAudio()` (window.__epAC); if it won't resume within 500 ms of a tap it's marked stuck and the next tap replaces it. Silent speech unlock removed; your own Fudge Fleet shot is announced inside the tap (`announce`, `heardShot`) and the engine is resumed after each spoken line. Not verifiable here (no iOS); waiting on the owner's report.
 - v1.65: Every arcade game now has music: six new original 8-bar loops (`loop8()`, SONGS.flap/snake/bricks/blasters/hopper/chase; Cheese Chase still switches to the Hanukkah tune when that look is on); drums take a per-song volume. Sound unlock: iOS only lets Web Audio start from pointerup/touchend/click, not pointerdown, so `auInit` now also runs on those (likely cause of the owner's missing sound). Fudge Flight smoother: interpolated drawing (pipes and Fudge between physics steps) and no live shadowBlur on pipes. If sound is still missing, check the speaker button in a game's top bar (the mute setting `ep_mute` is shared by the arcade and Fudge Fleet).

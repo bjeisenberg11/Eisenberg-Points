@@ -4,7 +4,9 @@
    All art and sound are original and generated in code (pixel maps + Web Audio). */
 (function(){
 'use strict';
-const W = 240, H = 320;
+/* The game world is 240 wide by 320 tall. Games in WIDE (side-scrollers) get a wider world on a sideways screen,
+   set when each round starts, so they fill an iPad in landscape instead of sitting in a narrow box. */
+let W = 240; const H = 320, WIDE = new Set(['flap', 'dash']);
 const rnd = n => Math.floor(Math.random()*n);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const pick = a => a[rnd(a.length)];
@@ -285,10 +287,10 @@ function capSpr(col, glyph){
 function bgCache(c, store, key, draw){
   const k = c.getTransform().a, fs = document.fonts ? document.fonts.status : '';
   let L = store[key];
-  if(!L || L.k!==k || L.fs!==fs){
+  if(!L || L.k!==k || L.fs!==fs || L.w!==W){
     const cv = document.createElement('canvas'); cv.width = Math.round(W*k); cv.height = Math.round(H*k);
     const x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.lineJoin = x.lineCap = 'round'; draw(x);
-    L = store[key] = {cv, k, fs};
+    L = store[key] = {cv, k, fs, w:W};
   }
   c.imageSmoothingEnabled = true; c.drawImage(L.cv, 0, 0, W, H);
 }
@@ -419,9 +421,9 @@ function flap(fx){
   const drawBG = c => {
     bgCache(c, BG, 'b', x => {
       const gr = x.createLinearGradient(0, 0, 0, GROUND); gr.addColorStop(0, '#07051a'); gr.addColorStop(1, '#2a0d3d'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
-      for(let i = 0; i < 40; i++){ x.fillStyle = `rgba(255,255,255,${.25 + (i%3)*.2})`; x.fillRect((i*53)%W, (i*37)%(GROUND-60), 1, 1); }
+      for(let i = 0; i < Math.round(40*W/240); i++){ x.fillStyle = `rgba(255,255,255,${.25 + (i%3)*.2})`; x.fillRect((i*53)%W, (i*37)%(GROUND-60), 1, 1); }
       halo(x, '#ff3cc8', 6); x.fillStyle = '#ff3cc8'; x.beginPath(); x.arc(186, 64, 18, 0, 7); x.fill(); noHalo(x);
-      x.fillStyle = '#1a0628'; for(let i = 0; i < 9; i++){ const bx = i*30 - 4, bh = 24 + ((i*17)%30); x.fillRect(bx, GROUND - bh, 26, bh); }
+      x.fillStyle = '#1a0628'; for(let i = 0; i < Math.ceil(W/30) + 1; i++){ const bx = i*30 - 4, bh = 24 + ((i*17)%30); x.fillRect(bx, GROUND - bh, 26, bh); }
       synthFloor(x, GROUND, 'rgba(255,60,200,.55)');
       halo(x, '#ff3cc8', 5); x.strokeStyle = '#ff3cc8'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, GROUND); x.lineTo(W, GROUND); x.stroke(); noHalo(x);
     });
@@ -1523,6 +1525,7 @@ const CSS = `
   .g-dpad{grid-area:left;align-self:end;justify-self:center;margin-bottom:clamp(12px,4vmin,40px)}
   .g-fire{grid-area:right;align-self:end;justify-self:center;margin-bottom:clamp(12px,4vmin,40px)}
   .g-stage{padding:0 4px 8px}
+  #ep-game.tap{grid-template-columns:0 minmax(0,1fr) 0}
 }
 @media (orientation:landscape) and (max-height:500px){
   .g-bar{padding:4px 10px}
@@ -1561,7 +1564,11 @@ function open(opts){
     if(cv.width !== W*k){ cv.width = W*k; cv.height = H*k; }
     c.setTransform(k, 0, 0, k, 0, 0); c.imageSmoothingEnabled = false;
     if(g && state!=='play') g.draw(c); };
-  const fresh = () => { g = MAKE[opts.game](fx); inp.tap.length = 0; inp.held = {}; taps.clear(); inp.px = null; acc = 0; lastHud = ''; drag = null; padId = null; fireId = null; root.querySelectorAll('.dn').forEach(x => x.classList.remove('dn'));
+  const fresh = () => {
+    root.classList.toggle('tap', WIDE.has(opts.game));   /* tap-only games need no control columns at the sides */
+    const sr = stage.getBoundingClientRect();
+    W = WIDE.has(opts.game) && sr.width > sr.height ? Math.max(240, Math.min(560, Math.round(H * (sr.width - 12) / (sr.height - 8)))) : 240;
+    g = MAKE[opts.game](fx); root.classList.toggle('tap', g.pad==='tap'); inp.tap.length = 0; inp.held = {}; taps.clear(); inp.px = null; acc = 0; lastHud = ''; drag = null; padId = null; fireId = null; root.querySelectorAll('.dn').forEach(x => x.classList.remove('dn'));
     q('.g-dpad').className = 'g-dpad' + (g.pad==='lrfire' ? ' lr' : ''); q('.g-dpad .u').hidden = q('.g-dpad .d').hidden = g.pad==='lrfire';
     q('.g-pad').style.display = g.pad==='tap' ? 'none' : ''; q('.g-fire').style.display = g.pad==='lrfire' || g.pad==='dpadfire' ? '' : 'none'; q('.g-fire').textContent = g.fireLabel || 'Fire'; fit(); };
   let shownAt = 0;
